@@ -490,12 +490,12 @@ function Flags({ toast }) {
   useEffect(() => { load(); }, [status]);
   const act = async (fn, msg) => { try { await fn(); toast(msg); load(); } catch (e) { alert("Errore: " + (e?.message || e)); } };
   return <>
-    <H title="Segnalazioni" sub="Quello che le api segnalano con il tasto «Segnala». Decidi tu: tutto a posto, elimina il cielo, sospendi l'ape." right={<select value={status} onChange={e => setStatus(e.target.value)}><option value="open">Aperte</option><option value="resolved">Gestite</option><option value="dismissed">Archiviate</option><option value="all">Tutte</option></select>} />
+    <H title="Segnalazioni" sub="Quello che le api segnalano con il tasto «Segnala», e ogni blocco di un'ape (riga «blocco»). Decidi tu: tutto a posto, elimina il cielo, sospendi l'ape." right={<select value={status} onChange={e => setStatus(e.target.value)}><option value="open">Aperte</option><option value="resolved">Gestite</option><option value="dismissed">Archiviate</option><option value="all">Tutte</option></select>} />
     <Err e={err} />
     <div className="card" style={{ overflow: "auto", maxHeight: "calc(100vh - 170px)" }}><table>
-      <thead><tr><th></th><th>Motivo</th><th>Cielo di</th><th>Segnalato da</th><th>Quando</th><th>Stato</th><th></th></tr></thead>
+      <thead><tr><th></th><th>Motivo</th><th>Cielo di / ape</th><th>Segnalato da</th><th>Quando</th><th>Stato</th><th></th></tr></thead>
       <tbody>{(rows || []).map(r => <tr key={r.id}>
-        <td>{r.post ? <img className="thumb" src={r.post.thumb_url || r.post.image_url} alt="" onClick={() => setBig(r.post)} style={{ cursor: "zoom-in" }} /> : <span className="tag">cielo rimosso</span>}</td>
+        <td>{r.post ? <img className="thumb" src={r.post.thumb_url || r.post.image_url} alt="" onClick={() => setBig(r.post)} style={{ cursor: "zoom-in" }} /> : (r.target_user_id ? <span className="tag h">blocco</span> : <span className="tag">cielo rimosso</span>)}</td>
         <td><b>{r.reason || "—"}</b>{r.note && <div className="muted" style={{ fontSize: 12.5 }}>{r.note}</div>}{r.post?.caption && <div className="muted" style={{ fontSize: 12, maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>«{r.post.caption}»</div>}</td>
         <td>{r.author?.name || "—"}{r.author?.banned_until && new Date(r.author.banned_until) > new Date() && <div><span className="tag r">sospesa</span></div>}</td>
         <td>{r.reporter?.name || "—"}</td><td className="muted" style={{ whiteSpace: "nowrap" }}>{fmt(r.created_at)}</td>

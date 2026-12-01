@@ -870,6 +870,7 @@ export async function adminReports(status = "open", limit = 300) {
   const rows = data || [];
   const pids = [...new Set(rows.map(r => r.post_id).filter(Boolean))];
   const uids = [...new Set(rows.map(r => r.reporter_id).filter(Boolean))];
+  const tids = [...new Set(rows.map(r => r.target_user_id).filter(Boolean))];   // 14.97: segnalazioni nate da un blocco («Ape bloccata»)
   const [{ data: posts }, { data: profs }] = await Promise.all([
     pids.length ? supabase.from("posts").select("id,user_id,image_url,thumb_url,caption,condition,city,created_at,archived_at").in("id", pids) : { data: [] },
     uids.length ? supabase.from("profiles").select("id,name,avatar_url").in("id", uids) : { data: [] },
@@ -878,7 +879,9 @@ export async function adminReports(status = "open", limit = 300) {
   const authors = [...new Set((posts || []).map(p => p.user_id))];
   const { data: aprofs } = authors.length ? await supabase.from("profiles").select("id,name,avatar_url,banned_until").in("id", authors) : { data: [] };
   const am = Object.fromEntries((aprofs || []).map(p => [p.id, p]));
-  rows.forEach(r => { r.post = pm[r.post_id] || null; r.reporter = um[r.reporter_id] || null; r.author = r.post ? (am[r.post.user_id] || null) : null; });
+  const { data: tprofs } = tids.length ? await supabase.from("profiles").select("id,name,avatar_url,banned_until").in("id", tids) : { data: [] };
+  const tm = Object.fromEntries((tprofs || []).map(p => [p.id, p]));
+  rows.forEach(r => { r.post = pm[r.post_id] || null; r.reporter = um[r.reporter_id] || null; r.author = r.post ? (am[r.post.user_id] || null) : (r.target_user_id ? (tm[r.target_user_id] || null) : null); });
   return rows;
 }
 export async function adminResolveReport(id, status, outcome) {
