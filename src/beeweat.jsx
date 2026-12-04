@@ -6,7 +6,7 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "14.99";
+const APP_VERSION = "15.00";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 const urlB64ToU8 = b64 => {
@@ -4285,7 +4285,7 @@ function EventMapView({ event, onBack, onOpenPhoto }) {
 // ─── INTERRUTTORE (switch) ────────────────────────────────────────────────────
 function Toggle({ on, onChange }) {
   return (
-    <button onClick={() => onChange(!on)} style={{ width: 46, height: 27, borderRadius: 14, border: "none", cursor: "pointer", background: on ? HBLUE : "#C9D7E6", position: "relative", transition: "background .2s", flexShrink: 0, padding: 0 }}>
+    <button onClick={() => onChange(!on)} style={{ width: 46, height: 27, borderRadius: 14, border: "none", cursor: "pointer", background: on ? HONEY : "#C9D7E6", position: "relative", transition: "background .2s", flexShrink: 0, padding: 0 }} role="switch" aria-checked={!!on}>
       <span style={{ position: "absolute", top: 3, left: 3, transform: on ? "translateX(19px)" : "none", width: 21, height: 21, borderRadius: "50%", background: CARD, transition: "transform .2s ease-out", boxShadow: "0 1px 3px rgba(0,0,0,.25)" }} />
     </button>
   );
@@ -4526,7 +4526,7 @@ const SettingsRow = ({ icon, label, desc, children }) => (
     </div>
   );
 
-function NotifSettingsView({ settings, onChange, onClose, pushState, onEnablePush, onGeoGranted, onHelp, onSupport, onIntro, onLegal }) {   // 14.81: onLegal
+function NotifSettingsView({ settings, onChange, onClose, pushState, pushErr, onEnablePush, onGeoGranted, onHelp, onSupport, onIntro, onLegal }) {   // 14.81: onLegal
   const [perm, setPerm] = useState(typeof Notification !== "undefined" ? Notification.permission : "unsupported");
   const set = (k, v) => onChange({ ...settings, [k]: v });
   const enableMaster = async v => {
@@ -4536,9 +4536,9 @@ function NotifSettingsView({ settings, onChange, onClose, pushState, onEnablePus
     }
     set("enabled", v);
   };
-  const pushLabel = { on: "Attive su questo dispositivo ✓", off: "Da attivare su questo dispositivo", denied: isNativeApp() ? "Bloccate: riattivale in Impostazioni di iPhone → Beeweat" : "Bloccate dal browser (sbloccale nelle impostazioni del sito)", unsupported: "Non supportate qui (iPhone: aggiungi ad Home)" }[pushState || "off"];
+  const pushLabel = { on: "Attive su questo dispositivo ✓", off: "Da attivare su questo dispositivo", denied: isNativeApp() ? "Bloccate: riattivale in Impostazioni di iPhone → Beeweat" : "Bloccate dal browser (sbloccale nelle impostazioni del sito)", unsupported: "Non supportate qui (iPhone: aggiungi ad Home)", pending: "Registrazione del telefono in corso…" }[pushState || "off"];
   const off = !settings.enabled;
-  const permLabel = { granted: "Permesso concesso", denied: "Permesso negato dal browser", default: "Permesso non ancora richiesto", unsupported: "Non supportato in questo contesto" }[perm] || "";
+  const permLabel = { granted: "Permesso concesso", denied: "Permesso negato dal browser", default: "Permesso non ancora richiesto", unsupported: "Non supportato in questo contesto" }[isNativeApp() ? (pushState === "on" || pushState === "pending" ? "granted" : pushState === "denied" ? "denied" : "default") : perm] || "";
   return (
     <div style={{ position: "absolute", inset: 0, background: BODY, zIndex: 80, display: "flex", flexDirection: "column" }}>
       <Header title="Configurazione" left={<button onClick={onClose} aria-label="Torna indietro" title="Indietro" style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", width: 44, height: 44, margin: "-9px", padding: 0, flexShrink: 0 }}><NavIcon name="back" size={26} color="#fff" /></button>} right={<span style={{ width: 24 }} />} />
@@ -4551,6 +4551,7 @@ function NotifSettingsView({ settings, onChange, onClose, pushState, onEnablePus
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 600, fontSize: 14.5, color: TXT }}>Push sul telefono</div>
               <div style={{ fontSize: 12, color: TXT2, marginTop: 1, lineHeight: 1.4 }}>{pushLabel}</div>
+              {pushErr && <div data-notr="1" style={{ fontSize: 12, color: "#FF8A7A", marginTop: 3, lineHeight: 1.4 }}>{pushErr}</div>}
             </div>
             {(pushState === "off" || !pushState) &&
               <button onClick={onEnablePush} style={{ flexShrink: 0, padding: "8px 14px", borderRadius: 18, border: "none", background: `${HBLUE}`, color: "#fff", fontWeight: 600, fontSize: 12.5, cursor: "pointer", fontFamily: "'Inter',sans-serif" }}>Attiva</button>}
@@ -5452,24 +5453,27 @@ function AppInner() {
   const [devTok, setDevTok] = useState(() => { try { return localStorage.getItem("bw_devtok") || null; } catch (_) { return null; } });
   const routeTapRef = useRef(null); routeTapRef.current = routeNotifTap;
   const nativeLisRef = useRef(false);
+  const [pushErr, setPushErr] = useState(null);
+  const [tokTick, setTokTick] = useState(0);   // 15.00: se la registrazione del telefono fallisce, il motivo si legge in Configurazione
   const nativePush = async ask => {
     const C = window.Capacitor;
     if (!nativeLisRef.current) {
       nativeLisRef.current = true;
-      C.addListener("PushNotifications", "registration", t => { const v = t && t.value; if (!v) return; try { localStorage.setItem("bw_devtok", v); } catch (_) {} setDevTok(v); setPushState("on"); });
-      C.addListener("PushNotifications", "registrationError", e => console.warn("notifiche native:", e && e.error));
+      C.addListener("PushNotifications", "registration", t => { const v = t && t.value; if (!v) { setPushErr("Apple non ha dato l'indirizzo del telefono"); return; } try { localStorage.setItem("bw_devtok", v); } catch (_) {} setDevTok(v); setTokTick(n => n + 1); });
+      C.addListener("PushNotifications", "registrationError", e => { setPushErr("Apple: " + ((e && e.error) || "registrazione rifiutata")); setPushState("off"); });
       C.addListener("PushNotifications", "pushNotificationActionPerformed", a => { const d = (a && a.notification && a.notification.data) || {}; try { routeTapRef.current && routeTapRef.current(d.kind || "alerts", d.from || null); } catch (_) {} });
     }
     let p = await C.nativePromise("PushNotifications", "checkPermissions", {});
     if (ask && p.receive !== "granted" && p.receive !== "denied") p = await C.nativePromise("PushNotifications", "requestPermissions", {});
-    if (p.receive === "granted") { await C.nativePromise("PushNotifications", "register", {}); setPushState("on"); }
+    if (p.receive === "granted") { setPushState(s => s === "on" ? s : "pending"); await C.nativePromise("PushNotifications", "register", {}); }
     else setPushState(p.receive === "denied" ? "denied" : "off");
     return p.receive;
   };
   useEffect(() => {   // il telefono resta registrato per l'ape che ha fatto l'accesso; se le notifiche sono spente nel Profilo, è il server a non spedire
     if (!isNativeApp() || !devTok || !sb?.isConfigured || !user) return;
-    sb.saveDeviceToken && sb.saveDeviceToken(devTok, "ios").catch(e => console.warn("registrazione telefono:", e?.message || e));
-  }, [sb, user, devTok]);
+    if (!sb.saveDeviceToken) { setPushErr("Funzione di registrazione mancante nell'app"); return; }
+    sb.saveDeviceToken(devTok, "ios").then(() => { setPushErr(null); setPushState("on"); }).catch(e => { setPushErr("Registrazione non riuscita: " + (e?.message || e)); setPushState("off"); });
+  }, [sb, user, devTok, tokTick]);
   useEffect(() => {
     if (isNativeApp()) { nativePush(false).catch(e => console.warn("notifiche native:", e?.message || e)); return; }
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) { setPushState("unsupported"); return; }
@@ -6445,7 +6449,7 @@ function AppInner() {
         ))}
     </div>
   );
-  if (overlay === "notif") return wrap(<NotifSettingsView settings={notif} onChange={saveNotif} onClose={() => setOverlay("profile")} pushState={pushState} onEnablePush={enablePush} onGeoGranted={c => { setGeo(c); setGeoReal(true); }}
+  if (overlay === "notif") return wrap(<NotifSettingsView settings={notif} onChange={saveNotif} onClose={() => setOverlay("profile")} pushState={pushState} pushErr={pushErr} onEnablePush={enablePush} onGeoGranted={c => { setGeo(c); setGeoReal(true); }}
     onHelp={() => setOverlay("help")} onIntro={() => setOverlay("intro")} onLegal={k => setLegalDoc(k)}
     onSupport={() => { setAdmins(null); setOverlay("support"); if (sb?.isConfigured && sb.getAdmins) sb.getAdmins().then(setAdmins).catch(() => setAdmins([])); else setAdmins([]); }} />);
   if (overlay === "help") return wrap(<HelpView onClose={() => setOverlay("notif")} />);
