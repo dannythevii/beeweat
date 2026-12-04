@@ -263,7 +263,7 @@ const DICT = {
   "Consentito ✓": "Allowed ✓", "Notifiche consentite ✓": "Notifications allowed ✓", "Fotocamera consentita ✓": "Camera allowed ✓", "Posizione consentita ✓": "Location allowed ✓",
   "Negato dal sistema · sbloccalo nelle impostazioni del browser": "Denied by the system · unlock it in the browser settings",
   "Negato dal sistema · Impostazioni iPhone → Privacy → Localizzazione → Siti web Safari, e Impostazioni → Safari": "Denied by the system · iPhone Settings → Privacy → Location → Safari Websites, and Settings → Safari",
-  "Bloccate dal browser (sbloccale nelle impostazioni del sito)": "Blocked by the browser (unblock them in the site settings)", "Non supportate qui (iPhone: aggiungi ad Home)": "Not supported here (iPhone: add to Home)",
+  "Bloccate dal browser (sbloccale nelle impostazioni del sito)": "Blocked by the browser (unblock them in the site settings)", "Bloccate: riattivale in Impostazioni di iPhone → Beeweat": "Blocked: turn them back on in iPhone Settings → Beeweat", "Non supportate qui (iPhone: aggiungi ad Home)": "Not supported here (iPhone: add to Home)",
   "Non supportato in questo contesto": "Not supported in this context", "Notifiche non supportate in questo browser.": "Notifications not supported in this browser.",
   "Questo browser non supporta le push. Su iPhone: aggiungi prima Beeweat alla schermata Home.": "This browser doesn't support push. On iPhone: first add Beeweat to the Home screen.",
   "Attivazione push non riuscita": "Push activation failed", "Chiave VAPID mancante nel file (vedi istruzioni).": "VAPID key missing in the file (see instructions).",

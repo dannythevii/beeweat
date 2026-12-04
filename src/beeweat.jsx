@@ -6,7 +6,9 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "14.98";
+const APP_VERSION = "14.99";
+// 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
+const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 const urlB64ToU8 = b64 => {
   const pad = "=".repeat((4 - (b64.length % 4)) % 4);
   const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
@@ -4528,12 +4530,13 @@ function NotifSettingsView({ settings, onChange, onClose, pushState, onEnablePus
   const [perm, setPerm] = useState(typeof Notification !== "undefined" ? Notification.permission : "unsupported");
   const set = (k, v) => onChange({ ...settings, [k]: v });
   const enableMaster = async v => {
+    if (v && isNativeApp() && onEnablePush && pushState !== "on") { try { await onEnablePush(); } catch { /* ignora */ } }   // 14.99: nell'app iPhone il permesso lo chiede iOS
     if (v && typeof Notification !== "undefined" && Notification.requestPermission) {
       try { const r = await Notification.requestPermission(); setPerm(r); } catch { /* ignora */ }
     }
     set("enabled", v);
   };
-  const pushLabel = { on: "Attive su questo dispositivo ✓", off: "Da attivare su questo dispositivo", denied: "Bloccate dal browser (sbloccale nelle impostazioni del sito)", unsupported: "Non supportate qui (iPhone: aggiungi ad Home)" }[pushState || "off"];
+  const pushLabel = { on: "Attive su questo dispositivo ✓", off: "Da attivare su questo dispositivo", denied: isNativeApp() ? "Bloccate: riattivale in Impostazioni di iPhone → Beeweat" : "Bloccate dal browser (sbloccale nelle impostazioni del sito)", unsupported: "Non supportate qui (iPhone: aggiungi ad Home)" }[pushState || "off"];
   const off = !settings.enabled;
   const permLabel = { granted: "Permesso concesso", denied: "Permesso negato dal browser", default: "Permesso non ancora richiesto", unsupported: "Non supportato in questo contesto" }[perm] || "";
   return (
@@ -5445,7 +5448,30 @@ function AppInner() {
   };
   // ── Push sul dispositivo (Web Push VAPID) ──
   const [pushState, setPushState] = useState("off");   // off | on | denied | unsupported
+  // 14.99 — notifiche native (app iPhone): permesso, registrazione del telefono, tocco sulla notifica
+  const [devTok, setDevTok] = useState(() => { try { return localStorage.getItem("bw_devtok") || null; } catch (_) { return null; } });
+  const routeTapRef = useRef(null); routeTapRef.current = routeNotifTap;
+  const nativeLisRef = useRef(false);
+  const nativePush = async ask => {
+    const C = window.Capacitor;
+    if (!nativeLisRef.current) {
+      nativeLisRef.current = true;
+      C.addListener("PushNotifications", "registration", t => { const v = t && t.value; if (!v) return; try { localStorage.setItem("bw_devtok", v); } catch (_) {} setDevTok(v); setPushState("on"); });
+      C.addListener("PushNotifications", "registrationError", e => console.warn("notifiche native:", e && e.error));
+      C.addListener("PushNotifications", "pushNotificationActionPerformed", a => { const d = (a && a.notification && a.notification.data) || {}; try { routeTapRef.current && routeTapRef.current(d.kind || "alerts", d.from || null); } catch (_) {} });
+    }
+    let p = await C.nativePromise("PushNotifications", "checkPermissions", {});
+    if (ask && p.receive !== "granted" && p.receive !== "denied") p = await C.nativePromise("PushNotifications", "requestPermissions", {});
+    if (p.receive === "granted") { await C.nativePromise("PushNotifications", "register", {}); setPushState("on"); }
+    else setPushState(p.receive === "denied" ? "denied" : "off");
+    return p.receive;
+  };
+  useEffect(() => {   // il telefono resta registrato per l'ape che ha fatto l'accesso; se le notifiche sono spente nel Profilo, è il server a non spedire
+    if (!isNativeApp() || !devTok || !sb?.isConfigured || !user) return;
+    sb.saveDeviceToken && sb.saveDeviceToken(devTok, "ios").catch(e => console.warn("registrazione telefono:", e?.message || e));
+  }, [sb, user, devTok]);
   useEffect(() => {
+    if (isNativeApp()) { nativePush(false).catch(e => console.warn("notifiche native:", e?.message || e)); return; }
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) { setPushState("unsupported"); return; }
     if (typeof Notification !== "undefined" && Notification.permission === "denied") { setPushState("denied"); return; }
     (async () => { try {
@@ -5463,6 +5489,11 @@ function AppInner() {
     } catch (_) {} })();
   }, [sb, user]);
   const enablePush = async () => {
+    if (isNativeApp()) {   // 14.99: nell'app iPhone il permesso lo chiede iOS
+      try { const r = await nativePush(true); if (r === "granted" && !notif?.enabled) saveNotif({ ...notif, enabled: true }); if (r === "denied") alert("Le notifiche sono bloccate per Beeweat. Riattivale in Impostazioni di iPhone → Beeweat → Notifiche."); }
+      catch (e) { failAlert("Attivazione notifiche non riuscita", e); }
+      return;
+    }
     try {
       if (pushState === "unsupported") { alert("Questo browser non supporta le push. Su iPhone: aggiungi prima Beeweat alla schermata Home."); return; }
       if (VAPID_PUBLIC_KEY.startsWith("INCOLLA")) { alert("Chiave VAPID mancante nel file (vedi istruzioni)."); return; }
