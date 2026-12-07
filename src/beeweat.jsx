@@ -6,7 +6,7 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "15.00";
+const APP_VERSION = "15.01";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 const urlB64ToU8 = b64 => {
@@ -1742,7 +1742,9 @@ function PostCardInner({ post, onStar, onChat, onOpenUser, isFollowing, onFollow
         <Rail onClick={post.mine ? undefined : like} title={post.mine ? "Le stelle ricevute" : post.starred ? "Togli la stella" : "Metti una stella"} pressed={post.mine ? undefined : !!post.starred} label={post.stars} style={post.mine ? {} : { background: post.starred ? HONEY : "rgba(0,0,0,.35)", border: post.starred ? "none" : "1px solid rgba(255,255,255,.3)", boxShadow: post.starred ? `0 8px 22px ${HONEY}66` : "none" }}>
           <span className={anim ? "star-pop" : ""} style={{ display: "flex" }}><NavIcon name="starSolid" size={22} color={post.starred ? INK : "#fff"} /></span>
         </Rail>
-        <Rail onClick={onChat ? e => { e.stopPropagation(); onChat(post); } : undefined} title="Apri i commenti" aria={`Apri i commenti (${post.comments})`} label={post.comments}><NavIcon name="commentFill" size={20} color="#fff" /></Rail>
+        {post.comments > 0   /* 15.01: chat del cielo con messaggi → cerchietto giallo con il numero dentro */
+          ? <Rail onClick={onChat ? e => { e.stopPropagation(); onChat(post); } : undefined} title="Apri la chat del cielo" aria={`Apri la chat del cielo: ${post.comments} messaggi`} style={{ background: HONEY, border: "none", boxShadow: `0 8px 22px ${HONEY}66` }}><span style={{ color: INK, fontSize: post.comments > 999 ? 13 : post.comments > 99 ? 15 : 19, fontWeight: 800, lineHeight: 1, textShadow: "none", fontFamily: "'Inter',sans-serif" }}>{post.comments > 9999 ? "9k+" : post.comments}</span></Rail>
+          : <Rail onClick={onChat ? e => { e.stopPropagation(); onChat(post); } : undefined} title="Apri i commenti" aria="Apri la chat del cielo: nessun messaggio" label={0}><NavIcon name="commentFill" size={20} color="#fff" /></Rail>}
         {!post.mine && post.dist != null && Number.isFinite(post.dist) && post.dist > 0 && <Rail title={`A ${post.dist} km da te`} label={`${post.dist} km`}><NavIcon name="pinFill" size={20} color="#fff" /></Rail>}
         {canShare && <Rail onClick={share} title="Condividi"><NavIcon name="share" size={20} color="#fff" sw={2} /></Rail>}
         {onReport && !post.mine && <Rail onClick={e => { e.stopPropagation(); onReport(post); }} title="Segnala" aria={reported ? "Segnalato, in revisione" : "Segnala questo cielo"} style={{ width: 44, height: 44 }}><NavIcon name="flag" size={17} color={reported ? "#FF9A9A" : "#fff"} sw={2} /></Rail>}
@@ -2158,22 +2160,6 @@ function BeeCastScreen({ km, wxHours, wxSea, wxSky, sense, onArmAlert, onDisarmA
         </div>
       )}
 
-      {/* 14.26: prossimi 7 giorni (Open-Meteo) */}
-      {wxDays && wxDays.length > 0 && <>
-        <div style={{ fontSize: 12, fontWeight: 600, color: TXT2, textTransform: "uppercase", letterSpacing: ".06em", margin: "16px 2px 8px" }}>Prossimi 7 giorni</div>
-        <div style={{ background: CARD, borderRadius: 22, border: `1px solid ${LINE}`, boxShadow: "0 6px 20px rgba(18,60,107,.10)", padding: "12px 6px", display: "flex", overflowX: "auto", gap: 2, scrollbarWidth: "none" }}>
-          {wxDays.map((d, i) => (
-            <div key={d.date} style={{ minWidth: 84, flex: "0 0 auto", textAlign: "center", padding: "4px 2px", borderRadius: 14, background: i === 0 ? MIST : "transparent" }}>
-              <div style={{ fontSize: 12, color: TXT2, fontWeight: 600 }}>{d.dow}{i > 1 ? ` ${d.dnum}` : ""}</div>
-              <div style={{ fontSize: 24, lineHeight: "30px", margin: "2px 0" }} title={d.l}>{d.e}</div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: TXT }}>{d.hi}° <span style={{ color: TXT2, fontWeight: 500 }}>{d.lo}°</span></div>
-              <div style={{ fontSize: 12, color: d.rain >= 1 ? TXT : TXT2, fontWeight: d.rain >= 10 ? 700 : 500 }}>{d.rain != null && d.rain >= 0.5 ? `${Math.round(d.rain)} mm${d.pop != null ? ` · ${d.pop}%` : ""}` : d.pop != null && d.pop >= 20 ? `${d.pop}%` : "—"}</div>
-              <div style={{ fontSize: 12, color: TXT2 }}>{d.wind != null ? `${d.wind} km/h` : ""}</div>
-            </div>
-          ))}
-        </div>
-      </>}
-
       {/* 14.25: allerte ufficiali e rischio temporali (Solano) */}
       <div style={{ fontSize: 12, fontWeight: 600, color: TXT2, textTransform: "uppercase", letterSpacing: ".06em", margin: "16px 2px 8px" }}>Allerte ufficiali · rischio temporali</div>
       <SolanoCard solano={solano && official ? { ...solano, alerts: official } : solano} />
@@ -2191,17 +2177,21 @@ function BeeCastScreen({ km, wxHours, wxSea, wxSky, sense, onArmAlert, onDisarmA
         ))}
       </div>
 
-      {/* sole e luna */}
-      <div style={{ fontSize: 12, fontWeight: 600, color: TXT2, textTransform: "uppercase", letterSpacing: ".06em", margin: "16px 2px 8px" }}>Sole e luna</div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
-        {SKY.map((s, i) => (
-          <div key={i} style={{ background: CARD, borderRadius: 22, boxShadow: "0 6px 20px rgba(18,60,107,.10)", textAlign: "center", padding: "12px 6px" }}>
-            <SkyIcon kind={s.kind} />{/* 14.40: anche la luna a tratto, bianca */}
-            <div style={{ fontSize: 15, fontWeight: 700, color: TXT, fontFamily: "'Inter',sans-serif", marginTop: 3 }}>{s.kind === "moon" ? (wxSky?.moon?.l ? "" : "") : s.time}</div>
-            <div style={{ fontSize: 12, color: TXT2, marginTop: 1 }}>{s.label}</div>
-          </div>
-        ))}
-      </div>
+      {/* 14.26: prossimi 7 giorni (Open-Meteo) — 15.01: ordine allerte · 12 ore · 7 giorni · mare · sole e luna */}
+      {wxDays && wxDays.length > 0 && <>
+        <div style={{ fontSize: 12, fontWeight: 600, color: TXT2, textTransform: "uppercase", letterSpacing: ".06em", margin: "16px 2px 8px" }}>Prossimi 7 giorni</div>
+        <div style={{ background: CARD, borderRadius: 22, border: `1px solid ${LINE}`, boxShadow: "0 6px 20px rgba(18,60,107,.10)", padding: "12px 6px", display: "flex", overflowX: "auto", gap: 2, scrollbarWidth: "none" }}>
+          {wxDays.map((d, i) => (
+            <div key={d.date} style={{ minWidth: 84, flex: "0 0 auto", textAlign: "center", padding: "4px 2px", borderRadius: 14, background: i === 0 ? MIST : "transparent" }}>
+              <div style={{ fontSize: 12, color: TXT2, fontWeight: 600 }}>{d.dow}{i > 1 ? ` ${d.dnum}` : ""}</div>
+              <div style={{ fontSize: 24, lineHeight: "30px", margin: "2px 0" }} title={d.l}>{d.e}</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: TXT }}>{d.hi}° <span style={{ color: TXT2, fontWeight: 500 }}>{d.lo}°</span></div>
+              <div style={{ fontSize: 12, color: d.rain >= 1 ? TXT : TXT2, fontWeight: d.rain >= 10 ? 700 : 500 }}>{d.rain != null && d.rain >= 0.5 ? `${Math.round(d.rain)} mm${d.pop != null ? ` · ${d.pop}%` : ""}` : d.pop != null && d.pop >= 20 ? `${d.pop}%` : "—"}</div>
+              <div style={{ fontSize: 12, color: TXT2 }}>{d.wind != null ? `${d.wind} km/h` : ""}</div>
+            </div>
+          ))}
+        </div>
+      </>}
 
       {/* stato del mare */}
       <div style={{ fontSize: 12, fontWeight: 600, color: TXT2, textTransform: "uppercase", letterSpacing: ".06em", margin: "16px 2px 8px" }}>Stato del mare</div>
@@ -2227,6 +2217,18 @@ function BeeCastScreen({ km, wxHours, wxSea, wxSky, sense, onArmAlert, onDisarmA
             </div>
           ))}
         </div>
+      </div>
+
+      {/* sole e luna */}
+      <div style={{ fontSize: 12, fontWeight: 600, color: TXT2, textTransform: "uppercase", letterSpacing: ".06em", margin: "16px 2px 8px" }}>Sole e luna</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
+        {SKY.map((s, i) => (
+          <div key={i} style={{ background: CARD, borderRadius: 22, boxShadow: "0 6px 20px rgba(18,60,107,.10)", textAlign: "center", padding: "12px 6px" }}>
+            <SkyIcon kind={s.kind} />{/* 14.40: anche la luna a tratto, bianca */}
+            <div style={{ fontSize: 15, fontWeight: 700, color: TXT, fontFamily: "'Inter',sans-serif", marginTop: 3 }}>{s.kind === "moon" ? (wxSky?.moon?.l ? "" : "") : s.time}</div>
+            <div style={{ fontSize: 12, color: TXT2, marginTop: 1 }}>{s.label}</div>
+          </div>
+        ))}
       </div>
 
       {/* 14.53: anidride carbonica (NOAA, Mauna Loa) */}
@@ -6422,7 +6424,7 @@ function AppInner() {
   if (overlay?.photo) return wrap(<PhotoViewer src={overlay.photo.src} caption={overlay.photo.caption} items={overlay.photo.items} index={overlay.photo.index} onClose={() => setOverlay(overlay.back || null)} />);
   if (overlay === "alerts") return wrap(
     <div className="scr" style={{ background: BODY, minHeight: "100%", height: "100%", overflowY: "auto" }}>
-      <div style={{ background: HBLUE, color: "#fff", padding: "14px 16px", display: "flex", alignItems: "center", gap: 12, position: "sticky", top: 0, zIndex: 5 }}>
+      <div style={{ background: HBLUE, color: "#fff", padding: "14px 16px", paddingTop: "calc(14px + env(safe-area-inset-top, 0px))", display: "flex", alignItems: "center", gap: 12, position: "sticky", top: 0, zIndex: 5 }}>{/* 15.01: sotto l'orologio dell'iPhone, «‹ Avvisi» sempre visibile */}
         <button onClick={() => setOverlay(null)} aria-label="Torna indietro" title="Indietro" style={{ background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", width: 44, height: 44, margin: "-9px", padding: 0, flexShrink: 0 }}><NavIcon name="back" size={26} color="#fff" sw={2} /></button>
         <span style={{ fontFamily: "'Inter',sans-serif", fontWeight: 700, fontSize: 18, flex: 1 }}>Avvisi</span>
         {unreadCount > 0 && <button onClick={markAllRead} style={{ background: "rgba(255,255,255,.16)", border: "none", color: "#fff", fontSize: 12, fontWeight: 600, borderRadius: 14, padding: "6px 12px", cursor: "pointer", fontFamily: "'Inter',sans-serif" }}>Segna tutti letti</button>}
@@ -6562,7 +6564,7 @@ function AppInner() {
     <Frame>
       <Header overlay={tab === "feed"} title={titles[tab]} left={<button onClick={() => setOverlay("profile")} aria-label="Apri il tuo profilo" title="Profilo" style={{ padding: 0, width: 44, height: 44, borderRadius: "50%", background: MIST, border: `1.5px solid ${LINE}`, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}><UserAvatar src={user.avatar} size={41} ring={false} /></button>} right={rightBtn} />
       {notifToast && (
-        <div onClick={() => { const k = notifToast; setNotifToast(null); routeNotifTap(k.kind, k.from); }} style={{ position: "fixed", top: 12, left: 12, right: 12, margin: "0 auto", zIndex: 400, background: "#1E2B3D", color: "#fff", borderRadius: 14, padding: "10px 16px", boxShadow: "0 8px 26px rgba(0,0,0,.38)", display: "flex", gap: 10, alignItems: "center", maxWidth: 380, width: "fit-content", cursor: "pointer" }} className="fade-up">
+        <div onClick={() => { const k = notifToast; setNotifToast(null); routeNotifTap(k.kind, k.from); }} style={{ position: "fixed", top: "calc(12px + env(safe-area-inset-top, 0px))", left: 12, right: 12, margin: "0 auto", zIndex: 400, background: "#1E2B3D", color: "#fff", borderRadius: 14, padding: "10px 16px", boxShadow: "0 8px 26px rgba(0,0,0,.38)", display: "flex", gap: 10, alignItems: "center", maxWidth: 380, width: "fit-content", cursor: "pointer" }} className="fade-up">
           <span style={{ fontSize: 18, flexShrink: 0, display: "flex" }}>{notifToast.kind === "thanks" ? <span style={{ width: 24, height: 24, borderRadius: "50%", background: HONEY, display: "flex", alignItems: "center", justifyContent: "center" }}><NavIcon name="check" size={14} color={INK} sw={3} /></span> : notifToast.kind === "alert" ? "⛈️" : notifToast.kind === "official" ? "⚠️" : notifToast.kind === "broadcast" ? "📣" : notifToast.kind === "followPost" ? "📸" : notifToast.kind === "follow" ? "🐝" : "💬"}</span>
           <span style={{ fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: notifToast.kind === "official" ? "normal" : "nowrap", lineHeight: 1.3 }}>{notifToast.text}</span>
         </div>
@@ -6641,7 +6643,7 @@ function UpdateBanner() {
   };
   return (
     <div onClick={hardReload} role="button" aria-label={stuck ? "Aggiornamento non riuscito: chiudi e riapri l'app" : `Aggiorna a Beeweat ${nv}`}
-      style={{ position: "fixed", top: 10, left: 12, right: 12, zIndex: 600, background: "linear-gradient(135deg,#F0B929,#E0A315)", color: "#3A2B05", borderRadius: 14, padding: "12px 16px", fontSize: 13.5, fontWeight: 600, fontFamily: "'Inter',sans-serif", boxShadow: "0 8px 26px rgba(224,163,21,.45)", display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
+      style={{ position: "fixed", top: "calc(10px + env(safe-area-inset-top, 0px))", left: 12, right: 12, zIndex: 600, background: "linear-gradient(135deg,#F0B929,#E0A315)", color: "#3A2B05", borderRadius: 14, padding: "12px 16px", fontSize: 13.5, fontWeight: 600, fontFamily: "'Inter',sans-serif", boxShadow: "0 8px 26px rgba(224,163,21,.45)", display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
       <span style={{ fontSize: 18 }}>🐝</span>
       <span style={{ flex: 1 }}>{stuck ? <>Beeweat v{nv} non è ancora arrivata: <b>chiudi del tutto l'app e riaprila</b> (oppure tocca di nuovo)</> : <>È pronta <b>Beeweat v{nv}</b> — tocca qui per aggiornare</>}</span>
       <span style={{ fontSize: 16 }}>🔄</span>
