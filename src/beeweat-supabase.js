@@ -246,6 +246,17 @@ export async function savePushSub(sub) {
     { onConflict: "endpoint" });
   if (error) throw error;
 }
+// 14.99 — notifiche native: l'app iPhone registra il proprio indirizzo APNs (un telefono = un'ape alla volta)
+export async function saveDeviceToken(token, platform = "ios") {
+  if (!token) return;
+  const { error } = await supabase.rpc("register_device_token", { p_token: token, p_platform: platform });
+  if (error) throw error;
+}
+export async function removeDeviceToken(token) {
+  if (!token) return;
+  const { error } = await supabase.rpc("unregister_device_token", { p_token: token });
+  if (error) throw error;
+}
 export async function saveMyLocation(lat, lng) {
   const { data: { user } } = await authUser();
   if (!user) return;
@@ -637,6 +648,7 @@ export async function resetPassword(email) {
 }
 
 export async function logout() {
+  try { const t = localStorage.getItem("bw_devtok"); if (t) await removeDeviceToken(t); } catch (_) {}   // 14.99: chi esce non riceve più notifiche su questo telefono
   await supabase.auth.signOut();
 }
 
@@ -819,14 +831,6 @@ export async function saveNotifPrefs(prefs) {
   if (!user) throw new Error("Utente non autenticato");
   const { error } = await supabase.from("notification_prefs")
     .upsert({ user_id: user.id, ...prefs });
-  if (error) throw error;
-  return true;
-}
-
-export async function saveDeviceToken(token, platform) {
-  const { data: { user } } = await authUser();
-  if (!user) throw new Error("Utente non autenticato");
-  const { error } = await supabase.from("device_tokens").upsert({ user_id: user.id, token, platform });
   if (error) throw error;
   return true;
 }

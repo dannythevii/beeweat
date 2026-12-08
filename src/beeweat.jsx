@@ -6,7 +6,7 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "15.02";
+const APP_VERSION = "15.03";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 const urlB64ToU8 = b64 => {
@@ -5475,8 +5475,9 @@ function AppInner() {
   };
   useEffect(() => {   // il telefono resta registrato per l'ape che ha fatto l'accesso; se le notifiche sono spente nel Profilo, è il server a non spedire
     if (!isNativeApp() || !devTok || !sb?.isConfigured || !user) return;
-    if (!sb.saveDeviceToken) { setPushErr("Funzione di registrazione mancante nell'app"); return; }
-    sb.saveDeviceToken(devTok, "ios").then(async () => {
+    // 15.03: la registrazione parte da qui, direttamente verso il database, e ogni errore si legge in Configurazione
+    sb.supabase.rpc("register_device_token", { p_token: devTok, p_platform: "ios" }).then(async ({ error }) => {
+      if (error) throw error;
       // 15.02: «Attive» solo se il server ha davvero la riga di questo telefono (riletta subito dopo)
       let row = null, rerr = null;
       try { const r = await sb.supabase.from("push_devices").select("token,updated_at").eq("token", devTok).maybeSingle(); row = r.data; rerr = r.error; } catch (e) { rerr = e; }
