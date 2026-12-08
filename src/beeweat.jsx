@@ -6,7 +6,7 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "15.01";
+const APP_VERSION = "15.02";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 const urlB64ToU8 = b64 => {
@@ -4528,7 +4528,7 @@ const SettingsRow = ({ icon, label, desc, children }) => (
     </div>
   );
 
-function NotifSettingsView({ settings, onChange, onClose, pushState, pushErr, onEnablePush, onGeoGranted, onHelp, onSupport, onIntro, onLegal }) {   // 14.81: onLegal
+function NotifSettingsView({ settings, onChange, onClose, pushState, pushErr, pushInfo, onEnablePush, onGeoGranted, onHelp, onSupport, onIntro, onLegal }) {   // 14.81: onLegal
   const [perm, setPerm] = useState(typeof Notification !== "undefined" ? Notification.permission : "unsupported");
   const set = (k, v) => onChange({ ...settings, [k]: v });
   const enableMaster = async v => {
@@ -4554,6 +4554,7 @@ function NotifSettingsView({ settings, onChange, onClose, pushState, pushErr, on
               <div style={{ fontWeight: 600, fontSize: 14.5, color: TXT }}>Push sul telefono</div>
               <div style={{ fontSize: 12, color: TXT2, marginTop: 1, lineHeight: 1.4 }}>{pushLabel}</div>
               {pushErr && <div data-notr="1" style={{ fontSize: 12, color: "#FF8A7A", marginTop: 3, lineHeight: 1.4 }}>{pushErr}</div>}
+              {!pushErr && pushInfo && <div data-notr="1" style={{ fontSize: 12, color: TXT2, marginTop: 3, lineHeight: 1.4 }}>{pushInfo}</div>}
             </div>
             {(pushState === "off" || !pushState) &&
               <button onClick={onEnablePush} style={{ flexShrink: 0, padding: "8px 14px", borderRadius: 18, border: "none", background: `${HBLUE}`, color: "#fff", fontWeight: 600, fontSize: 12.5, cursor: "pointer", fontFamily: "'Inter',sans-serif" }}>Attiva</button>}
@@ -5456,6 +5457,7 @@ function AppInner() {
   const routeTapRef = useRef(null); routeTapRef.current = routeNotifTap;
   const nativeLisRef = useRef(false);
   const [pushErr, setPushErr] = useState(null);
+  const [pushInfo, setPushInfo] = useState(null);   // 15.02: quando e con quale indirizzo il telefono si è registrato
   const [tokTick, setTokTick] = useState(0);   // 15.00: se la registrazione del telefono fallisce, il motivo si legge in Configurazione
   const nativePush = async ask => {
     const C = window.Capacitor;
@@ -5474,8 +5476,22 @@ function AppInner() {
   useEffect(() => {   // il telefono resta registrato per l'ape che ha fatto l'accesso; se le notifiche sono spente nel Profilo, è il server a non spedire
     if (!isNativeApp() || !devTok || !sb?.isConfigured || !user) return;
     if (!sb.saveDeviceToken) { setPushErr("Funzione di registrazione mancante nell'app"); return; }
-    sb.saveDeviceToken(devTok, "ios").then(() => { setPushErr(null); setPushState("on"); }).catch(e => { setPushErr("Registrazione non riuscita: " + (e?.message || e)); setPushState("off"); });
+    sb.saveDeviceToken(devTok, "ios").then(async () => {
+      // 15.02: «Attive» solo se il server ha davvero la riga di questo telefono (riletta subito dopo)
+      let row = null, rerr = null;
+      try { const r = await sb.supabase.from("push_devices").select("token,updated_at").eq("token", devTok).maybeSingle(); row = r.data; rerr = r.error; } catch (e) { rerr = e; }
+      if (row) { setPushErr(null); setPushInfo("Telefono registrato alle " + new Date().toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" }) + " · " + devTok.slice(0, 8)); setPushState("on"); }
+      else { setPushInfo(null); setPushErr("Il server non ha la registrazione di questo telefono" + (rerr ? ": " + (rerr.message || rerr) : "") + " · " + devTok.slice(0, 8)); setPushState("off"); }
+    }).catch(e => { setPushInfo(null); setPushErr("Registrazione non riuscita: " + (e?.message || e)); setPushState("off"); });
   }, [sb, user, devTok, tokTick]);
+  useEffect(() => {   // 15.02: a ogni rientro nell'app il telefono si registra di nuovo (prima solo all'avvio da zero: «Attive» poteva restare scritto con la registrazione ormai cancellata)
+    if (!isNativeApp()) return;
+    let last = Date.now();
+    const again = () => { if (document.visibilityState !== "visible" || Date.now() - last < 60000) return; last = Date.now(); nativePush(false).catch(() => {}); };
+    document.addEventListener("visibilitychange", again);
+    const iv = setInterval(again, 30 * 60000);
+    return () => { document.removeEventListener("visibilitychange", again); clearInterval(iv); };
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (isNativeApp()) { nativePush(false).catch(e => console.warn("notifiche native:", e?.message || e)); return; }
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) { setPushState("unsupported"); return; }
@@ -6451,7 +6467,7 @@ function AppInner() {
         ))}
     </div>
   );
-  if (overlay === "notif") return wrap(<NotifSettingsView settings={notif} onChange={saveNotif} onClose={() => setOverlay("profile")} pushState={pushState} pushErr={pushErr} onEnablePush={enablePush} onGeoGranted={c => { setGeo(c); setGeoReal(true); }}
+  if (overlay === "notif") return wrap(<NotifSettingsView settings={notif} onChange={saveNotif} onClose={() => setOverlay("profile")} pushState={pushState} pushErr={pushErr} pushInfo={pushInfo} onEnablePush={enablePush} onGeoGranted={c => { setGeo(c); setGeoReal(true); }}
     onHelp={() => setOverlay("help")} onIntro={() => setOverlay("intro")} onLegal={k => setLegalDoc(k)}
     onSupport={() => { setAdmins(null); setOverlay("support"); if (sb?.isConfigured && sb.getAdmins) sb.getAdmins().then(setAdmins).catch(() => setAdmins([])); else setAdmins([]); }} />);
   if (overlay === "help") return wrap(<HelpView onClose={() => setOverlay("notif")} />);
