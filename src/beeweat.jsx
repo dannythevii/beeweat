@@ -6,7 +6,7 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "15.04";
+const APP_VERSION = "15.05";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 const urlB64ToU8 = b64 => {
@@ -335,7 +335,10 @@ let _aiModelsP = null;
 const _breath = ms => new Promise(r => setTimeout(r, ms));
 // 14.88: mentre il mirino è dal vivo (video) i modelli AI aspettano: scaricarli e compilarli con la fotocamera accesa bloccava il telefono
 let _camLive = false;
-const _whenCamIdle = async () => { while (_camLive) await _breath(400); };   // 14.72: una pausa tra un modello e l'altro: il telefono respira
+// 15.05: anche mentre l'ape scrive (descrizione, chat) i modelli aspettano: caricarli in quel momento bloccava la tastiera
+const _typing = () => { try { const a = document.activeElement; return !!a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT"); } catch (_) { return false; } };
+let _aiReady = false;   // 15.05: gli occhi locali sono pronti all'uso
+const _whenCamIdle = async () => { while (_camLive || _typing()) await _breath(400); };   // 14.72: una pausa tra un modello e l'altro: il telefono respira
 const loadAIModels = (gentle = false) => {
   if (_aiModelsP) return _aiModelsP;
   _aiModelsP = (async () => {
@@ -343,11 +346,11 @@ const loadAIModels = (gentle = false) => {
     const tf = await import("https://esm.sh/@tensorflow/tfjs@4.20.0");
     await tf.ready();
     if (gentle) {   // in sordina: uno alla volta, con respiro — e mai con il mirino acceso (14.88)
-      await _whenCamIdle(); const cocoSsd = await import("https://esm.sh/@tensorflow-models/coco-ssd@2.2.3"); await _breath(600);
-      await _whenCamIdle(); const detector = await cocoSsd.load({ base: "lite_mobilenet_v2" }); await _breath(1200);
-      await _whenCamIdle(); const nsfwjs = await import("https://esm.sh/nsfwjs@4.2.0"); await _breath(600);
-      await _whenCamIdle(); const nsfw = await nsfwjs.load(); await _breath(1200);
-      await _whenCamIdle(); const mobilenetMod = await import("https://esm.sh/@tensorflow-models/mobilenet@2.1.1"); await _breath(600);
+      await _whenCamIdle(); const cocoSsd = await import("https://esm.sh/@tensorflow-models/coco-ssd@2.2.3"); await _breath(200);
+      await _whenCamIdle(); const detector = await cocoSsd.load({ base: "lite_mobilenet_v2" }); await _breath(400);
+      await _whenCamIdle(); const nsfwjs = await import("https://esm.sh/nsfwjs@4.2.0"); await _breath(200);
+      await _whenCamIdle(); const nsfw = await nsfwjs.load(); await _breath(400);
+      await _whenCamIdle(); const mobilenetMod = await import("https://esm.sh/@tensorflow-models/mobilenet@2.1.1"); await _breath(200);
       await _whenCamIdle(); const scenes = await mobilenetMod.load({ version: 2, alpha: 0.5 });
       return { detector, nsfw, scenes };
     }
@@ -363,7 +366,7 @@ const loadAIModels = (gentle = false) => {
     ]);
     return { detector, nsfw, scenes };
   })();
-  _aiModelsP.catch(() => { _aiModelsP = null; });
+  _aiModelsP.then(() => { _aiReady = true; }, () => { _aiModelsP = null; });
   return _aiModelsP;
 };
 
@@ -637,7 +640,7 @@ const hasSkySignature = st => !!st && (
 );
 
 const analyzePhoto = async fullCanvas => {
-  const { detector, nsfw, scenes } = await loadAIModels();
+  const { detector, nsfw, scenes } = await loadAIModels(true);   // 15.05: sempre in sordina, un modello alla volta
   // miniatura di analisi: 384px bastano ai modelli, e i tempi crollano
   const MAXW = 384;
   let canvas = fullCanvas;
@@ -3198,7 +3201,9 @@ function CameraView({ onPost, onBack, geoReal, geoApprox, onAskGeo, onCityOnly, 
     if (!navigator.onLine) { setAi({ offline: true }); return; }   // senza rete: si pubblica nello zaino, controllo al rientro
     setAi({ checking: true });
     const pre = preRef.current && preRef.current.key === c.__bwKey ? preRef.current.p : null;   // 14.64: verdetto già in lavorazione dallo scatto
-    (pre || withTimeout(analyzePhoto(c), 12000)).then(async v => {
+    // 15.05: se gli occhi locali non sono ancora pronti (prima volta dopo l'installazione), non si aspetta: dopo 3,5 s giudica Bee-Eye
+    const localP = pre || withTimeout(analyzePhoto(c), 12000); localP.catch(() => {});
+    (_aiReady ? localP : Promise.race([localP, new Promise((_, rej) => setTimeout(() => rej(new Error("notready")), 3500))])).then(async v => {
       if (aiSeqRef.current !== my) return;             // verdetto di uno scatto passato: ignorato
       // ── CASCATA: sui casi incerti si chiede il secondo parere a Bee-Eye ──
       const uncertain = onCloudCheck && (
@@ -3257,7 +3262,7 @@ function CameraView({ onPost, onBack, geoReal, geoApprox, onAskGeo, onCityOnly, 
       if (aiSeqRef.current !== my) return;
       console.warn("AI:", e?.message || e);
       if (!navigator.onLine) { setAi({ offline: true }); return; }
-      if (e?.message === "timeout") { setAi({ offline: true, slow: true }); return; }   // analisi troppo lenta: si pubblica, controllo in coda
+      if (e?.message === "timeout" && _aiReady) { setAi({ offline: true, slow: true }); return; }   // analisi troppo lenta: si pubblica, controllo in coda (15.05: se gli occhi non erano pronti, prima si prova Bee-Eye)
       if (onCloudCheck) {                                  // occhi locali indisponibili ma rete c'è: giudica Bee-Eye
         try {
           setAi({ checking: true, secondOpinion: true });
@@ -3284,6 +3289,7 @@ function CameraView({ onPost, onBack, geoReal, geoApprox, onAskGeo, onCityOnly, 
         } catch (_) {}
         if (!navigator.onLine) { setAi({ offline: true }); return; }
       }
+      if (e?.message === "notready" || e?.message === "timeout") { setAi({ offline: true, slow: true }); return; }   // 15.05: occhi non pronti e Bee-Eye muto: si pubblica, controllo in coda
       setAi({ error: true });
     });
   };
@@ -3317,7 +3323,7 @@ function CameraView({ onPost, onBack, geoReal, geoApprox, onAskGeo, onCityOnly, 
   useEffect(() => { const t = setTimeout(() => setHint(false), 20000); return () => clearTimeout(t); }, []);
   useEffect(() => {   // blocco in verticale mentre la fotocamera è aperta (Android; il web su iPhone non lo consente)
     try { screen.orientation?.lock?.("portrait").catch(() => {}); } catch (_) {}
-    const warm = setTimeout(() => { loadAIModels(true).catch(() => {}); }, 2500);   // 14.76: prima la fotocamera, gli occhi AI si preparano dopo, in sordina
+    const warm = setTimeout(() => { loadAIModels(true).catch(() => {}); }, 400);   // 15.05: subito, mentre è aperta la fotocamera del telefono   // 14.76: prima la fotocamera, gli occhi AI si preparano dopo, in sordina
     return () => { clearTimeout(warm); try { screen.orientation?.unlock?.(); } catch (_) {} };
   }, []);
   const [saved, setSaved] = useState(false);
@@ -4962,6 +4968,24 @@ function AppInner() {
   const [geoApprox, setGeoApprox] = useState(false);   // zona ricavata dalla rete: basta per entrare e per pubblicare "con la sola città"
   const [geoOff, setGeoOff] = useState(false);   // 14.65: la posizione precisa è l'unica modalità
   useEffect(() => { try { localStorage.removeItem("bw_geo_off"); } catch (_) {} }, []);
+  // 15.05: i file degli occhi AI si scaricano in anticipo, una volta sola, 20 s dopo l'ingresso: solo scaricati, non avviati
+  // (avviarli rallentava il feed, vedi 14.89). Così la prima fotocamera dopo l'installazione non resta ferma a scaricare.
+  useEffect(() => {
+    let stop = false, done = false; try { done = localStorage.getItem("bw_ai_pre") === "2"; } catch (_) {}
+    if (done) return;
+    const t = setTimeout(async () => {
+      try {
+        for (const u of ["https://esm.sh/@tensorflow/tfjs@4.20.0", "https://esm.sh/@tensorflow-models/coco-ssd@2.2.3", "https://esm.sh/nsfwjs@4.2.0", "https://esm.sh/@tensorflow-models/mobilenet@2.1.1"]) {
+          if (stop) return; const l = document.createElement("link"); l.rel = "modulepreload"; l.href = u; l.crossOrigin = "anonymous"; document.head.appendChild(l); await _breath(1500);
+        }
+        const base = "https://storage.googleapis.com/tfjs-models/savedmodel/ssdlite_mobilenet_v2/";   // i pesi più grossi: il riconoscitore di oggetti
+        const mj = await fetch(base + "model.json").then(r => r.ok ? r.json() : null).catch(() => null);
+        for (const g of (mj?.weightsManifest || [])) for (const f of (g.paths || [])) { if (stop) return; await fetch(base + f).then(r => r.arrayBuffer()).catch(() => {}); await _breath(500); }
+        try { localStorage.setItem("bw_ai_pre", "2"); } catch (_) {}
+      } catch (_) {}
+    }, 20000);
+    return () => { stop = true; clearTimeout(t); };
+  }, []);
   // 14.89: tolta la preparazione degli occhi AI 12 secondi dopo l'ingresso — con il feed a schermo rallentava l'app e faceva andare i video a scatti (soprattutto dopo un aggiornamento, quando i modelli si riscaricano). Ora si preparano solo all'apertura della fotocamera.
   const [geoInvite, setGeoInvite] = useState(false);
   const [geoGo, setGeoGo] = useState(false);          // via libera al GPS (dopo l'invito, o subito se già concesso)
