@@ -6,7 +6,7 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "15.03";
+const APP_VERSION = "15.04";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 const urlB64ToU8 = b64 => {
@@ -5488,7 +5488,10 @@ function AppInner() {
   useEffect(() => {   // 15.02: a ogni rientro nell'app il telefono si registra di nuovo (prima solo all'avvio da zero: «Attive» poteva restare scritto con la registrazione ormai cancellata)
     if (!isNativeApp()) return;
     let last = Date.now();
-    const again = () => { if (document.visibilityState !== "visible" || Date.now() - last < 60000) return; last = Date.now(); nativePush(false).catch(() => {}); };
+    // 15.04: entrando nell'app il numeretto sull'icona si azzera (e si tolgono le notifiche già viste dal Centro notifiche)
+    const clearBadge = () => { try { if (document.visibilityState === "visible") window.Capacitor.nativePromise("PushNotifications", "removeAllDeliveredNotifications", {}).catch(() => {}); } catch (_) {} };
+    clearBadge();
+    const again = () => { clearBadge(); if (document.visibilityState !== "visible" || Date.now() - last < 60000) return; last = Date.now(); nativePush(false).catch(() => {}); };
     document.addEventListener("visibilitychange", again);
     const iv = setInterval(again, 30 * 60000);
     return () => { document.removeEventListener("visibilitychange", again); clearInterval(iv); };
