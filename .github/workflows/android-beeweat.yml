@@ -48,6 +48,7 @@ jobs:
           # toglie spazi e a capo finiti per sbaglio nel copia e incolla
           clean() { printf '%s' "$1" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
           printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "Testo chiave: $(printf %s "$KEYSTORE_BASE64" | tr -d " \r\n\t" | wc -c) caratteri (giusto: 3532)"
           echo "Impronta della chiave (sha256): $(sha256sum "$RUNNER_TEMP/upload.jks" | cut -d' ' -f1)"
           KSP=$(clean "$KS_PASS"); KP=$(clean "$K_PASS"); KA=$(clean "$K_ALIAS")
           echo "Lunghezze: password file ${#KSP}, password chiave ${#KP}, alias ${#KA}"
