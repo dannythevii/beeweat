@@ -1,0 +1,30 @@
+{
+  "appId": "com.beeweat.app",
+  "appName": "Beeweat",
+  "webDir": "www",
+  "backgroundColor": "#0B1430",
+  "server": {
+    "url": "https://app.beeweat.com",
+    "allowNavigation": [
+      "app.beeweat.com",
+      "beeweat.com",
+      "*.beeweat.com",
+      "beeweat.vercel.app"
+    ],
+    "errorPath": "offline.html"
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0B1430",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    }
+  }
+}
