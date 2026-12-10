@@ -40,17 +40,30 @@ jobs:
       - name: Chiave di firma (dai Secrets)
         env:
           KEYSTORE_BASE64: ${{ secrets.BEEWEAT_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.BEEWEAT_KEYSTORE_PASSWORD }}
+          K_PASS: ${{ secrets.BEEWEAT_KEY_PASSWORD }}
+          K_ALIAS: ${{ secrets.BEEWEAT_KEY_ALIAS }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then echo "Manca il Secret BEEWEAT_KEYSTORE_BASE64"; exit 1; fi
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/beeweat-upload.jks"
+          # toglie spazi e a capo finiti per sbaglio nel copia e incolla
+          clean() { printf '%s' "$1" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
+          printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "Impronta della chiave (sha256): $(sha256sum "$RUNNER_TEMP/upload.jks" | cut -d' ' -f1)"
+          KSP=$(clean "$KS_PASS"); KP=$(clean "$K_PASS"); KA=$(clean "$K_ALIAS")
+          echo "Lunghezze: password file ${#KSP}, password chiave ${#KP}, alias ${#KA}"
+          if [ "$KSP" != "$KP" ]; then echo "Attenzione: le due password sono diverse, uso quella del file (in questa chiave coincidono)"; KP="$KSP"; fi
+          keytool -list -keystore "$RUNNER_TEMP/upload.jks" -storepass "$KSP" -alias "$KA" > /dev/null \
+            && echo "Chiave e password file: OK" || { echo "La password del file o l'alias non corrispondono alla chiave"; exit 1; }
+          {
+            echo "BEEWEAT_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks"
+            echo "BEEWEAT_KEYSTORE_PASSWORD=$KSP"
+            echo "BEEWEAT_KEY_PASSWORD=$KP"
+            echo "BEEWEAT_KEY_ALIAS=$KA"
+          } >> "$GITHUB_ENV"
 
       - name: Compila il .aab
         working-directory: app-mobile/android
         env:
-          BEEWEAT_KEYSTORE_PATH: ${{ runner.temp }}/beeweat-upload.jks
-          BEEWEAT_KEYSTORE_PASSWORD: ${{ secrets.BEEWEAT_KEYSTORE_PASSWORD }}
-          BEEWEAT_KEY_ALIAS: ${{ secrets.BEEWEAT_KEY_ALIAS }}
-          BEEWEAT_KEY_PASSWORD: ${{ secrets.BEEWEAT_KEY_PASSWORD }}
           # numero di build sempre crescente, richiesto da Google Play
           BEEWEAT_VERSION_CODE: ${{ github.run_number }}
           BEEWEAT_VERSION_NAME: ${{ inputs.version_name }}
