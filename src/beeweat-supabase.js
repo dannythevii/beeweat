@@ -265,6 +265,19 @@ export async function saveMyLocation(lat, lng) {
     { onConflict: "user_id" });
 }
 
+// 15.06: la regione accanto alla zona (serve alla sentinella delle allerte ufficiali). Se la colonna non c'è ancora, pazienza.
+export async function saveMyRegion(region) {
+  const { data: { user } } = await authUser();
+  if (!user || !region) return;
+  await supabase.from("user_location").update({ region }).eq("user_id", user.id);
+}
+// 15.06: un'allerta vista dal telefono finisce in campanella (e da lì parte la notifica). true = scritta ora, false = c'era già.
+export async function selfAlert(key, text) {
+  const { data, error } = await supabase.rpc("bw_self_alert", { p_key: String(key).slice(0, 300), p_text: String(text).slice(0, 240) });
+  if (error) throw error;
+  return data === true;
+}
+
 // ── Cancellazione messaggi (singolo o intera chat diretta) ───────────────────
 export async function deleteMessage(id) {
   const { error } = await supabase.from("messages").delete().eq("id", id);
@@ -649,7 +662,9 @@ export async function resetPassword(email) {
 
 export async function logout() {
   try { const t = localStorage.getItem("bw_devtok"); if (t) await removeDeviceToken(t); } catch (_) {}   // 14.99: chi esce non riceve più notifiche su questo telefono
-  await supabase.auth.signOut();
+  // 15.06: si esce SOLO da questo dispositivo. Prima l'uscita valeva per tutti (iPhone, Android, sito):
+  // bastava uscire da uno per ritrovarsi fuori anche sugli altri, con email e password da riscrivere.
+  await supabase.auth.signOut({ scope: "local" });
 }
 
 // Utente corrente + suo profilo

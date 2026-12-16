@@ -6,7 +6,7 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "15.05";
+const APP_VERSION = "15.06";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 const urlB64ToU8 = b64 => {
@@ -816,8 +816,11 @@ const G = `
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body, #root { height: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   body { background: ${BODY}; color: ${TXT}; font-family: 'Inter',sans-serif; overflow: hidden; height: 100vh; height: 100dvh; -webkit-font-smoothing: antialiased; }
-  .safe-top { padding-top: env(safe-area-inset-top, 0px); }
-  .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  /* 15.06: su Android la pagina passa sotto i tasti di sistema (triangolo, cerchio, quadrato) e sotto la barra dell'ora:
+     lo spazio giusto lo comunica l'app Android nelle variabili --safe-area-inset-*; su iPhone resta quello di sempre. */
+  :root { --bw-sab: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px)); --bw-sat: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)); }
+  .safe-top { padding-top: var(--bw-sat, env(safe-area-inset-top, 0px)); }
+  .safe-bottom { padding-bottom: var(--bw-sab, env(safe-area-inset-bottom, 0px)); }
   ::-webkit-scrollbar { width: 4px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: ${TXT2}66; border-radius: 4px; }
   #root, body { max-width: 100vw; overflow-x: hidden; }
   html, body { touch-action: pan-x pan-y; }
@@ -937,7 +940,7 @@ const termsFor = () => getLang() === "en" ? TERMS_EN : TERMS_IT;   // 14.82: seg
 function LegalDoc({ title, intro, sections, onClose, onAccept }) {
   return (
     <div style={{ position: "absolute", inset: 0, background: CARD, zIndex: 80, display: "flex", flexDirection: "column" }}>
-      <div style={{ background: HBLUE, color: "#fff", padding: "14px 16px", paddingTop: "calc(14px + env(safe-area-inset-top, 0px))", display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
+      <div style={{ background: HBLUE, color: "#fff", padding: "14px 16px", paddingTop: "calc(14px + var(--bw-sat, env(safe-area-inset-top, 0px)))", display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
         <button onClick={onClose} aria-label="Torna indietro" title="Indietro" style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", width: 44, height: 44, margin: "-9px", padding: 0, flexShrink: 0 }}><NavIcon name="back" size={26} color="#fff" /></button>
         <span style={{ fontFamily: "'Inter',sans-serif", fontWeight: 700, fontSize: 18 }}>{title}</span>
       </div>
@@ -951,7 +954,7 @@ function LegalDoc({ title, intro, sections, onClose, onAccept }) {
         ))}
       </div>
       {onAccept && (
-        <div style={{ padding: "12px 16px", paddingBottom: "calc(16px + env(safe-area-inset-bottom,0px))", borderTop: `1px solid ${LINE}`, flexShrink: 0 }}>
+        <div style={{ padding: "12px 16px", paddingBottom: "calc(16px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))", borderTop: `1px solid ${LINE}`, flexShrink: 0 }}>
           <button onClick={onAccept} style={{ width: "100%", padding: 14, borderRadius: 12, border: "none", background: `${HBLUE}`, color: "#fff", fontWeight: 600, fontSize: 14, cursor: "pointer", fontFamily: "'Inter',sans-serif" }}>Ho letto e accetto</button>
         </div>
       )}
@@ -964,8 +967,8 @@ function AuthScreen({ onLogin, sb }) {
   const [userCount, setUserCount] = useState(null);
   useEffect(() => { if (sb?.isConfigured && sb.getUserCount) sb.getUserCount().then(setUserCount).catch(() => {}); }, [sb]);
   const [view, setView] = useState("welcome");
-  const [mode, setMode] = useState("register");
-  const [form, setForm] = useState({ name: "", city: "", email: "", password: "" });
+  const [mode, setMode] = useState(() => { try { return localStorage.getItem("bw_last_email") ? "login" : "register"; } catch (_) { return "register"; } });
+  const [form, setForm] = useState(() => { let em = ""; try { em = localStorage.getItem("bw_last_email") || ""; } catch (_) {} return { name: "", city: "", email: em, password: "" }; });   // 15.06: l'email dell'ultimo accesso resta scritta
   const [accepted, setAccepted] = useState(false);
   const [legal, setLegal] = useState(null); // null | "privacy" | "terms"
   const [warn, setWarn] = useState(false);
@@ -977,7 +980,7 @@ function AuthScreen({ onLogin, sb }) {
   const HINTS = { name: "Come vuoi farti chiamare", city: "Es. Capri", email: "nome@esempio.it", password: type => type === "password" ? "Almeno 8 caratteri" : "" };   // 14.22
   const inp = (ph, k, type = "text") => <label style={{ display: "flex", flexDirection: "column", gap: 5 }}>
     <span style={{ fontSize: 12, fontWeight: 600, color: TXT2, letterSpacing: ".04em", textTransform: "uppercase" }}>{ph}</span>
-    <input type={type} inputMode={k === "email" ? "email" : undefined} autoCapitalize={k === "email" || k === "password" ? "none" : "words"} autoCorrect="off" spellCheck={false} enterKeyHint={k === "password" ? "go" : "next"} onKeyDown={k === "password" ? (e => { if (e.key === "Enter") handleEmail(); }) : undefined} placeholder={k === "password" ? HINTS.password(type) : (HINTS[k] || "")} value={form[k]} autoComplete={k === "email" ? "email" : k === "password" ? (mode === "register" ? "new-password" : "current-password") : k === "name" ? "name" : k === "city" ? "address-level2" : "off"} onChange={e => setForm(p => ({ ...p, [k]: e.target.value }))} style={{ width: "100%", background: NIGHT3, border: `1.5px solid ${LINE}`, borderRadius: 12, padding: "13px 16px", minHeight: 46, color: TXT, fontSize: 16 }} onFocus={e => e.target.style.borderColor = HONEY} onBlur={e => e.target.style.borderColor = LINE} />
+    <input type={type} inputMode={k === "email" ? "email" : undefined} autoCapitalize={k === "email" || k === "password" ? "none" : "words"} autoCorrect="off" spellCheck={false} enterKeyHint={k === "password" ? "go" : "next"} onKeyDown={k === "password" ? (e => { if (e.key === "Enter") handleEmail(); }) : undefined} placeholder={k === "password" ? HINTS.password(type) : (HINTS[k] || "")} value={form[k]} autoComplete={k === "email" ? (mode === "register" ? "email" : "username") : k === "password" ? (mode === "register" ? "new-password" : "current-password") : k === "name" ? "name" : k === "city" ? "address-level2" : "off"} onChange={e => setForm(p => ({ ...p, [k]: e.target.value }))} style={{ width: "100%", background: NIGHT3, border: `1.5px solid ${LINE}`, borderRadius: 12, padding: "13px 16px", minHeight: 46, color: TXT, fontSize: 16 }} onFocus={e => e.target.style.borderColor = HONEY} onBlur={e => e.target.style.borderColor = LINE} />
   </label>;
   const handleEmail = async () => {
     if (mode === "register" && !accepted) { setWarn(true); return; }
@@ -1002,6 +1005,7 @@ function AuthScreen({ onLogin, sb }) {
           }
         } else {
           await T(sb.loginEmail({ email: form.email, password: form.password }));
+          try { localStorage.setItem("bw_last_email", form.email.trim()); } catch (_) {}
           let cached = null; try { cached = JSON.parse(localStorage.getItem("bw_profile") || "null"); } catch (_) {}   // 14.70: dentro subito, il profilo vero arriva un attimo dopo
           onLogin({ name: cached?.name || form.name || "Utente Bee", city: cached?.city || form.city || "", avatar: cached?.avatar || "🌤️" });
         }
@@ -1104,7 +1108,7 @@ function AuthScreen({ onLogin, sb }) {
 // ─── HEADER ─────────────────────────────────────────────────────────────────
 function Header({ title, left, right, overlay }) {   // 14.40: nel Feed la testata galleggia sulla foto
   return (
-    <div style={{ ...(overlay ? { position: "absolute", top: 0, left: 0, right: 0, zIndex: 20, background: "linear-gradient(to bottom, rgba(5,10,30,.75), rgba(5,10,30,0))" } : {}), background: overlay ? "linear-gradient(to bottom, rgba(5,10,30,.78), rgba(5,10,30,0))" : NIGHT, color: "#fff", padding: "12px 16px 10px", paddingTop: "calc(12px + env(safe-area-inset-top, 0px))", display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 56, flexShrink: 0 }}>{/* 14.34: testata notte */}
+    <div style={{ ...(overlay ? { position: "absolute", top: 0, left: 0, right: 0, zIndex: 20, background: "linear-gradient(to bottom, rgba(5,10,30,.75), rgba(5,10,30,0))" } : {}), background: overlay ? "linear-gradient(to bottom, rgba(5,10,30,.78), rgba(5,10,30,0))" : NIGHT, color: "#fff", padding: "12px 16px 10px", paddingTop: "calc(12px + var(--bw-sat, env(safe-area-inset-top, 0px)))", display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 56, flexShrink: 0 }}>{/* 14.34: testata notte */}
       <div style={{ minWidth: 72, display: "flex", justifyContent: "flex-start" }}>{left}</div>
       <div style={{ fontFamily: "'Inter',sans-serif", fontWeight: 700, fontSize: 22, letterSpacing: "-.02em", flex: 1, textAlign: "center", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>{title}</div>
       <div style={{ minWidth: 72, display: "flex", justifyContent: "flex-end" }}>{right}</div>
@@ -1177,7 +1181,7 @@ function RaggioMenu({ km, setKm, count, countLabel, worldOn, onToggleWorld, foll
     </button>
   );
   const rainMsg = (() => { if (!rain6 || !rain6.length) return null; const f = rain6.findIndex(r => (r.mm || 0) >= 0.2 || (r.pop != null && r.pop >= 60)); return f < 0 ? "niente pioggia" : f === 0 ? "pioggia adesso" : `pioggia tra ~${f} h`; })();
-  const pos = anchor === "rail" ? { right: 66, bottom: "calc(230px + env(safe-area-inset-bottom, 0px))" } : { right: 14, top: 104 };
+  const pos = anchor === "rail" ? { right: 66, bottom: "calc(230px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))" } : { right: 14, top: 104 };
   return (
     <>
       <div onClick={onClose} style={{ position: "absolute", inset: 0, zIndex: 58, background: "rgba(0,0,0,.28)" }} />
@@ -1229,7 +1233,7 @@ function BottomNav({ tab, setTab, onPlus, overlay }) {   // 14.40: nel Feed la b
     );
   };
   return (
-    <div style={{ display: "flex", alignItems: "center", background: overlay ? "linear-gradient(to top, rgba(5,10,30,.96) 0%, rgba(5,10,30,.82) 60%, rgba(5,10,30,0) 100%)" : NAV, minHeight: 66, padding: overlay ? "18px 6px 6px" : "8px 6px 6px", paddingBottom: "calc(6px + env(safe-area-inset-bottom, 0px))", flexShrink: 0, borderTop: overlay ? "none" : `1px solid ${LINE}`, ...(overlay ? { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 20 } : {}) }}>
+    <div style={{ display: "flex", alignItems: "center", background: overlay ? "linear-gradient(to top, rgba(5,10,30,.96) 0%, rgba(5,10,30,.82) 60%, rgba(5,10,30,0) 100%)" : NAV, minHeight: 66, padding: overlay ? "18px 6px 6px" : "8px 6px 6px", paddingBottom: "calc(6px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))", flexShrink: 0, borderTop: overlay ? "none" : `1px solid ${LINE}`, ...(overlay ? { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 20 } : {}) }}>
       {tabs.slice(0, 2).map(Tab)}
       <button onClick={() => (onFeed && onPlus ? onPlus() : setTab("feed"))} title={onFeed && onPlus ? "Nuovo cielo" : "Feed"} aria-label={onFeed && onPlus ? "Scatta un nuovo cielo" : "Apri il feed"} style={{ flex: 1, minWidth: 0, minHeight: 50, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, background: "none", border: "none", cursor: "pointer", padding: "4px 0" }}>
         <span style={{ width: 64, height: 64, marginTop: -34, display: "flex", alignItems: "center", justifyContent: "center", filter: "drop-shadow(0 10px 22px rgba(245,184,46,.45))" }}>{/* 14.34: esagono miele */}
@@ -1344,7 +1348,7 @@ function InputSheet({ title, text, fields, confirmLabel = "Conferma", danger, on
   const inputStyle = { width: "100%", background: NIGHT3, border: `1px solid ${LINE}`, borderRadius: 12, padding: "12px 14px", fontSize: 15, color: TXT, outline: "none", fontFamily: "'Inter',sans-serif", boxSizing: "border-box" };
   return (
     <div onClick={onClose} style={{ position: "absolute", inset: 0, background: "rgba(8,14,24,.6)", display: "flex", alignItems: "flex-end", zIndex: 70 }}>
-      <div ref={dlg} onClick={e => e.stopPropagation()} className="fade-up" style={{ width: "100%", background: CARD, borderRadius: "20px 20px 0 0", padding: "20px 16px calc(20px + env(safe-area-inset-bottom, 0px))" }}>
+      <div ref={dlg} onClick={e => e.stopPropagation()} className="fade-up" style={{ width: "100%", background: CARD, borderRadius: "20px 20px 0 0", padding: "20px 16px calc(20px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))" }}>
         <div style={{ fontWeight: 700, fontSize: 18, color: TXT, marginBottom: 4 }}>{title}</div>
         {text && <div style={{ fontSize: 13, color: TXT2, lineHeight: 1.45, marginBottom: 14, whiteSpace: "pre-line" }}>{text}</div>}
         {(fields || []).map((f, i) => (
@@ -1371,7 +1375,7 @@ function DeleteAccountSheet({ user, onConfirm, onClose }) {
   const ok = txt.trim().toUpperCase() === "ELIMINA";
   return (
     <div onClick={onClose} style={{ position: "absolute", inset: 0, background: "rgba(5,10,30,.72)", display: "flex", alignItems: "flex-end", zIndex: 90 }}>
-      <div ref={dlg} onClick={e => e.stopPropagation()} className="fade-up" style={{ width: "100%", background: CARD, borderRadius: "22px 22px 0 0", padding: "20px 18px calc(22px + env(safe-area-inset-bottom, 0px))" }}>
+      <div ref={dlg} onClick={e => e.stopPropagation()} className="fade-up" style={{ width: "100%", background: CARD, borderRadius: "22px 22px 0 0", padding: "20px 18px calc(22px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))" }}>
         <div style={{ fontFamily: "'Inter',sans-serif", fontWeight: 700, fontSize: 19, color: TXT, marginBottom: 6 }}>Eliminare l'account di {user?.name}?</div>
         <div style={{ fontSize: 13.5, color: TXT2, lineHeight: 1.5, marginBottom: 12 }}>È definitivo e immediato. Spariscono per sempre:</div>
         <ul style={{ margin: "0 0 14px", paddingLeft: 18, color: TXT, fontSize: 13.5, lineHeight: 1.6 }}>
@@ -1395,7 +1399,7 @@ function PermissionInvite({ emoji, title, lines, cta, onAccept, onLater, laterLa
   const dlg = useDialog(onLater || onAccept, "Invito");
   if (sheet) return (   // 14.3: foglio dal basso (invito posizione allo scatto)
     <div style={{ position: "fixed", inset: 0, zIndex: 70, background: "rgba(10,30,60,.55)", display: "flex", alignItems: "flex-end" }}>
-      <div ref={dlg} className="fade-up" style={{ width: "100%", background: CARD, borderRadius: "28px 28px 0 0", padding: "14px 22px calc(28px + env(safe-area-inset-bottom, 0px))", display: "flex", flexDirection: "column", gap: 14, boxShadow: "0 -10px 30px rgba(0,0,0,.25)", fontFamily: "'Inter',sans-serif" }}>
+      <div ref={dlg} className="fade-up" style={{ width: "100%", background: CARD, borderRadius: "28px 28px 0 0", padding: "14px 22px calc(28px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))", display: "flex", flexDirection: "column", gap: 14, boxShadow: "0 -10px 30px rgba(0,0,0,.25)", fontFamily: "'Inter',sans-serif" }}>
         <div style={{ width: 44, height: 5, borderRadius: 3, background: LINE, alignSelf: "center" }} />
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <div style={{ width: 52, height: 52, borderRadius: 16, background: MIST, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><NavIcon name="pin" size={28} color={TXT} sw={2.2} /></div>
@@ -1606,7 +1610,7 @@ function PhotoViewer({ src: src0, caption: caption0, onClose, items, index = 0 }
           </div>
         ))}
       </div>
-      <div onClick={e => e.stopPropagation()} style={{ padding: "14px 16px calc(18px + env(safe-area-inset-bottom))" }}>
+      <div onClick={e => e.stopPropagation()} style={{ padding: "14px 16px calc(18px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))" }}>
         {list.length > 1 && <div style={{ color: TXT2, fontSize: 12, fontWeight: 700, textAlign: "center", marginBottom: 6 }}>{cur + 1} / {list.length}</div>}
         {caption && <div data-notr="1" style={{ color: "#C9D8E8", fontSize: 13.5, textAlign: "center", marginBottom: 12 }}>{caption}</div>}
         <button onClick={save} style={{ width: "100%", padding: 14, borderRadius: 14, border: "none", background: saved ? "#3BA776" : NIGHT3, color: saved ? "#fff" : TXT, fontWeight: 700, fontSize: 15, cursor: "pointer", fontFamily: "'Inter',sans-serif" }}>{saved ? "✓ Fatto" : "Condividi"}</button>
@@ -1729,7 +1733,7 @@ function PostCardInner({ post, onStar, onChat, onOpenUser, isFollowing, onFollow
       <img src={post.img} alt="" decoding="async" loading={active ? "eager" : "lazy"} fetchPriority={active ? "high" : "low"} onClick={() => onOpenPhoto && onOpenPhoto(post)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", cursor: onOpenPhoto ? "zoom-in" : "default" }} />
       {post.video && active && vidSrc && <video ref={vidRef} src={vidSrc} poster={post.img} muted loop playsInline autoPlay preload="auto" disablePictureInPicture onClick={() => onOpenPhoto && onOpenPhoto(post)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", background: "transparent", cursor: onOpenPhoto ? "zoom-in" : "default" }} />}      <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(to bottom, rgba(0,0,0,.45) 0%, rgba(0,0,0,0) 24%, rgba(0,0,0,0) 50%, rgba(5,10,30,.92) 100%)" }} />
       {/* in alto: premio, stato, temperatura */}
-      <div style={{ position: "absolute", top: "calc(172px + env(safe-area-inset-top, 0px))", left: 14, right: 90, display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>{/* 14.41: sotto meteo e pillole */}
+      <div style={{ position: "absolute", top: "calc(172px + var(--bw-sat, env(safe-area-inset-top, 0px)))", left: 14, right: 90, display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>{/* 14.41: sotto meteo e pillole */}
         {post.awarded && <span style={{ ...chip, background: HONEY, color: INK, height: 28 }}><NavIcon name="trophy" size={13} color={INK} sw={2.2} />Foto premiata{post.awardMsg ? ` · «${post.awardMsg}»` : ""}</span>}
         {reported && <span style={chip}><NavIcon name="flag" size={12} color="#fff" sw={2.2} />In revisione</span>}
         {post.pending && <span onClick={() => onRetry && onRetry()} style={{ ...chip, background: HONEY, color: INK, pointerEvents: "auto", cursor: "pointer" }}><NavIcon name={post.checking ? "search" : "bag"} size={12} color={INK} sw={2.2} />{post.checking ? "controllo" : "in attesa · tocca per riprovare"}</span>}
@@ -1737,7 +1741,7 @@ function PostCardInner({ post, onStar, onChat, onOpenUser, isFollowing, onFollow
       </div>
 
       {/* COLONNA DELLE AZIONI */}
-      <div style={{ position: "absolute", right: 10, bottom: "calc(96px + env(safe-area-inset-bottom, 0px))", display: "flex", flexDirection: "column", gap: 12, alignItems: "center" }}>{/* 14.40: sopra la barra */}
+      <div style={{ position: "absolute", right: 10, bottom: "calc(96px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))", display: "flex", flexDirection: "column", gap: 12, alignItems: "center" }}>{/* 14.40: sopra la barra */}
         <button onClick={() => onOpenUser && !post.mine && onOpenUser(post)} aria-label={post.mine ? "Il tuo cielo" : `Profilo di ${post.user}`} style={{ position: "relative", width: 52, height: 52, borderRadius: "50%", padding: 2.5, background: `linear-gradient(135deg, ${HONEY}, #FF7A59)`, border: "none", cursor: onOpenUser && !post.mine ? "pointer" : "default", marginBottom: 6 }}>
           <span style={{ display: "block", width: "100%", height: "100%", borderRadius: "50%", border: `2.5px solid ${NIGHT}`, overflow: "hidden", background: NIGHT3 }}><UserAvatar src={post.ava} size={42} ring={false} /></span>
           {onFollow && !post.mine && <span onClick={e => { e.stopPropagation(); onFollow({ uid: post.uid, name: post.user }); }} role="button" aria-label={isFollowing ? "Smetti di seguire" : "Segui"} title={isFollowing ? "Seguito" : "Segui"} style={{ position: "absolute", left: "50%", bottom: -12, transform: "translateX(-50%)", width: 28, height: 28, borderRadius: "50%", background: isFollowing ? "#4ADE80" : HONEY, border: `2px solid ${NIGHT}`, display: "flex", alignItems: "center", justifyContent: "center" }}><NavIcon name={isFollowing ? "check" : "plus"} size={14} color={INK} sw={3} /></span>}
@@ -1745,9 +1749,11 @@ function PostCardInner({ post, onStar, onChat, onOpenUser, isFollowing, onFollow
         <Rail onClick={post.mine ? undefined : like} title={post.mine ? "Le stelle ricevute" : post.starred ? "Togli la stella" : "Metti una stella"} pressed={post.mine ? undefined : !!post.starred} label={post.stars} style={post.mine ? {} : { background: post.starred ? HONEY : "rgba(0,0,0,.35)", border: post.starred ? "none" : "1px solid rgba(255,255,255,.3)", boxShadow: post.starred ? `0 8px 22px ${HONEY}66` : "none" }}>
           <span className={anim ? "star-pop" : ""} style={{ display: "flex" }}><NavIcon name="starSolid" size={22} color={post.starred ? INK : "#fff"} /></span>
         </Rail>
-        {post.comments > 0   /* 15.01: chat del cielo con messaggi → cerchietto giallo con il numero dentro */
-          ? <Rail onClick={onChat ? e => { e.stopPropagation(); onChat(post); } : undefined} title="Apri la chat del cielo" aria={`Apri la chat del cielo: ${post.comments} messaggi`} style={{ background: HONEY, border: "none", boxShadow: `0 8px 22px ${HONEY}66` }}><span style={{ color: INK, fontSize: post.comments > 999 ? 13 : post.comments > 99 ? 15 : 19, fontWeight: 800, lineHeight: 1, textShadow: "none", fontFamily: "'Inter',sans-serif" }}>{post.comments > 9999 ? "9k+" : post.comments}</span></Rail>
-          : <Rail onClick={onChat ? e => { e.stopPropagation(); onChat(post); } : undefined} title="Apri i commenti" aria="Apri la chat del cielo: nessun messaggio" label={0}><NavIcon name="commentFill" size={20} color="#fff" /></Rail>}
+        {/* 15.06: chat del cielo → numeretto rosso in alto a destra del cerchietto, come sulla campanella */}
+        <Rail onClick={onChat ? e => { e.stopPropagation(); onChat(post); } : undefined} title="Apri la chat del cielo" aria={post.comments > 0 ? `Apri la chat del cielo: ${post.comments} messaggi` : "Apri la chat del cielo: nessun messaggio"} style={{ position: "relative", ...(post.comments > 0 ? { background: HONEY, border: "none", boxShadow: `0 8px 22px ${HONEY}66` } : {}) }}>
+          <NavIcon name="commentFill" size={20} color={post.comments > 0 ? INK : "#fff"} />
+          {post.comments > 0 && <span style={{ position: "absolute", top: -5, right: -5, minWidth: 20, height: 20, padding: "0 5px", boxSizing: "border-box", borderRadius: 10, background: "#E5484D", color: "#fff", border: `2px solid ${NIGHT}`, fontSize: 12, fontWeight: 700, lineHeight: 1, display: "flex", alignItems: "center", justifyContent: "center", textShadow: "none", fontFamily: "'Inter',sans-serif" }}>{post.comments > 99 ? "99+" : post.comments}</span>}
+        </Rail>
         {!post.mine && post.dist != null && Number.isFinite(post.dist) && post.dist > 0 && <Rail title={`A ${post.dist} km da te`} label={`${post.dist} km`}><NavIcon name="pinFill" size={20} color="#fff" /></Rail>}
         {canShare && <Rail onClick={share} title="Condividi"><NavIcon name="share" size={20} color="#fff" sw={2} /></Rail>}
         {onReport && !post.mine && <Rail onClick={e => { e.stopPropagation(); onReport(post); }} title="Segnala" aria={reported ? "Segnalato, in revisione" : "Segnala questo cielo"} style={{ width: 44, height: 44 }}><NavIcon name="flag" size={17} color={reported ? "#FF9A9A" : "#fff"} sw={2} /></Rail>}
@@ -1755,7 +1761,7 @@ function PostCardInner({ post, onStar, onChat, onOpenUser, isFollowing, onFollow
         {onOpenRaggio && <Rail onClick={e => { e.stopPropagation(); onOpenRaggio(); }} title="Raggio e filtri" aria={`Raggio ${km} km: apri le opzioni`} pressed={!!raggioOpen} label="Radar" sub={`${km} km`} style={{ background: raggioOpen ? HONEY : "rgba(36,87,214,.55)", border: raggioOpen ? "none" : "1px solid rgba(143,193,236,.5)" }}><NavIcon name="radar" size={22} color={raggioOpen ? INK : "#fff"} sw={2} /></Rail>}
       </div>
       {/* DIDASCALIA */}
-      <div style={{ position: "absolute", left: 14, right: 66, bottom: "calc(96px + env(safe-area-inset-bottom, 0px))", color: "#fff", textShadow: "0 1px 6px rgba(0,0,0,.5)" }}>
+      <div style={{ position: "absolute", left: 14, right: 66, bottom: "calc(96px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))", color: "#fff", textShadow: "0 1px 6px rgba(0,0,0,.5)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           <span onClick={() => onOpenUser && !post.mine && onOpenUser(post)} style={{ fontWeight: 700, fontSize: 16, cursor: onOpenUser && !post.mine ? "pointer" : "default" }}><span data-notr="1">{post.user}</span></span>
           {post.stars_rank > 0 && <span style={{ fontSize: 12, fontWeight: 600, color: HONEY2, background: "rgba(245,184,46,.16)", padding: "2px 7px", borderRadius: 999 }}>{beeRank(post.stars_rank * STAR_STEP)}</span>}
@@ -1895,7 +1901,7 @@ function FeedScreen({ onRetry, posts, km, setKm, onStar, onChat, onOpenUser, fol
   const curPost = visible[cur] || visible[0] || null;
   const curTemp = curPost && curPost.temp != null && Number.isFinite(curPost.temp) ? `${Math.round(curPost.temp)}°` : null;
   const pills = (   /* 14.41: meteo del posto e pillole, tutto a sinistra */
-    <div style={{ position: "absolute", top: "calc(64px + env(safe-area-inset-top, 0px))", left: 14, right: 90, zIndex: 5, color: "#fff", textShadow: "0 2px 12px rgba(0,0,0,.45)", pointerEvents: "none" }}>
+    <div style={{ position: "absolute", top: "calc(64px + var(--bw-sat, env(safe-area-inset-top, 0px)))", left: 14, right: 90, zIndex: 5, color: "#fff", textShadow: "0 2px 12px rgba(0,0,0,.45)", pointerEvents: "none" }}>
       {(wx || curTemp) && (<>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>{/* 14.42: condizione e vento accanto alla temperatura */}
           <div style={{ fontFamily: "'Inter',sans-serif", fontSize: 44, fontWeight: 300, letterSpacing: "-2px", lineHeight: 1 }}>{curTemp || (wx ? wx.temp : "—")}</div>
@@ -1931,7 +1937,7 @@ function FeedScreen({ onRetry, posts, km, setKm, onStar, onChat, onOpenUser, fol
             </div>
           </div>
         )}
-        <div style={{ position: "absolute", right: 10, bottom: "calc(96px + env(safe-area-inset-bottom, 0px))", zIndex: 5 }}><RaggioPill km={worldOn ? "∞" : km} open={rg} onClick={() => setRg(v => !v)} dark /></div>
+        <div style={{ position: "absolute", right: 10, bottom: "calc(96px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))", zIndex: 5 }}><RaggioPill km={worldOn ? "∞" : km} open={rg} onClick={() => setRg(v => !v)} dark /></div>
         {menu}
       </div>
     );
@@ -2918,7 +2924,7 @@ function ChatView({ contact, msgs, onSend, onBack, group, contacts, onUpdateGrou
         ))}
         <div ref={ref} />
       </div>
-      <div style={{ padding: "10px 14px", paddingBottom: "calc(10px + env(safe-area-inset-bottom, 0px))", background: NIGHT, borderTop: `1px solid ${LINE}`, display: "flex", gap: 8, alignItems: "flex-end", flexShrink: 0 }}>{/* 14.37: compositore a pillola */}
+      <div style={{ padding: "10px 14px", paddingBottom: "calc(10px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))", background: NIGHT, borderTop: `1px solid ${LINE}`, display: "flex", gap: 8, alignItems: "flex-end", flexShrink: 0 }}>{/* 14.37: compositore a pillola */}
         <textarea rows={1} onFocus={() => setTimeout(() => ref.current?.scrollIntoView({ behavior: "auto" }), 350)} placeholder={`Scrivi a ${group ? group.name : contact.public ? "tutti" : contact.name.split(" ")[0]}…`} aria-label="Messaggio" value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} style={{ flex: 1, background: NIGHT3, border: `1px solid ${LINE}`, borderRadius: 22, padding: "12px 16px", minHeight: 46, fontSize: 16, resize: "none", outline: "none", color: TXT, lineHeight: 1.35 }} />
         <button onClick={send} aria-label="Invia il messaggio" title="Invia" style={{ width: 46, height: 46, borderRadius: "50%", background: text.trim() ? HONEY : NIGHT3, border: text.trim() ? "none" : `1px solid ${LINE}`, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "background .15s" }}><NavIcon name="send" size={18} color={text.trim() ? INK : TXT2} sw={2} /></button>
       </div>
@@ -3423,7 +3429,7 @@ function CameraView({ onPost, onBack, geoReal, geoApprox, onAskGeo, onCityOnly, 
       </div>
       <input ref={shotRef} type="file" accept="image/*" capture="environment" onChange={onNativeShot} style={{ display: "none" }} />
       <canvas ref={canvasRef} style={{ display: "none" }} />
-      {hint && <div role="status" onClick={() => setHint(false)} className="fade-up" style={{ position: "absolute", left: 18, right: 18, bottom: "calc(206px + env(safe-area-inset-bottom, 0px))", zIndex: 40, background: "rgba(10,16,40,.86)", border: `1px solid rgba(255,255,255,.16)`, borderRadius: 16, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12, color: "#fff", boxShadow: "0 10px 30px rgba(0,0,0,.35)" }}>{/* 14.47: in basso, 20 secondi */}
+      {hint && <div role="status" onClick={() => setHint(false)} className="fade-up" style={{ position: "absolute", left: 18, right: 18, bottom: "calc(206px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))", zIndex: 40, background: "rgba(10,16,40,.86)", border: `1px solid rgba(255,255,255,.16)`, borderRadius: 16, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12, color: "#fff", boxShadow: "0 10px 30px rgba(0,0,0,.35)" }}>{/* 14.47: in basso, 20 secondi */}
         <span style={{ width: 36, height: 36, borderRadius: 11, background: "rgba(245,184,46,.18)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><NavIcon name="eye" size={18} color={HONEY2} sw={2} /></span>
         <span style={{ fontSize: 12.5, lineHeight: 1.35 }}><b style={{ display: "block", fontSize: 13.5 }}>Solo natura, cielo e mare</b><span style={{ color: "rgba(255,255,255,.75)" }}>Scattato adesso, dal vivo. Le foto con persone in primo piano vengono scartate dagli occhi dell'alveare.</span></span>
       </div>}
@@ -3571,11 +3577,11 @@ function ProfileView({ onDeleteAccount, onGender, user, posts, onLogout, onBack,
     <>
       <div style={{ flex: 1, overflowY: "auto", background: BODY, position: "relative" }}>
         {/* COPERTINA: l'ultimo cielo */}
-        <div style={{ position: "relative", height: 230, paddingTop: "env(safe-area-inset-top, 0px)", boxSizing: "content-box", background: cover ? NIGHT3 : "linear-gradient(180deg,#2E1F5E 0%,#C04A6E 60%,#F2A65A 100%)", overflow: "hidden" }}>
+        <div style={{ position: "relative", height: 230, paddingTop: "var(--bw-sat, env(safe-area-inset-top, 0px))", boxSizing: "content-box", background: cover ? NIGHT3 : "linear-gradient(180deg,#2E1F5E 0%,#C04A6E 60%,#F2A65A 100%)", overflow: "hidden" }}>
           {cover && <img src={cover} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block" }} />}
           <div style={{ position: "absolute", inset: 0, background: `linear-gradient(to bottom, rgba(0,0,0,.3), rgba(0,0,0,0) 35%, ${NIGHT} 100%)` }} />
-          <button onClick={onBack} title="Indietro" aria-label="Torna indietro" style={{ position: "absolute", top: "calc(12px + env(safe-area-inset-top, 0px))", left: 14, width: 44, height: 44, borderRadius: "50%", border: "1px solid rgba(255,255,255,.14)", background: "rgba(0,0,0,.35)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><NavIcon name="back" size={22} color="#fff" /></button>
-          <button onClick={onOpenNotif} title="Impostazioni" aria-label="Apri le impostazioni" style={{ position: "absolute", top: "calc(12px + env(safe-area-inset-top, 0px))", right: 14, width: 44, height: 44, borderRadius: "50%", border: "1px solid rgba(255,255,255,.14)", background: "rgba(0,0,0,.35)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><NavIcon name="gear" size={20} color="#fff" sw={1.9} /></button>
+          <button onClick={onBack} title="Indietro" aria-label="Torna indietro" style={{ position: "absolute", top: "calc(12px + var(--bw-sat, env(safe-area-inset-top, 0px)))", left: 14, width: 44, height: 44, borderRadius: "50%", border: "1px solid rgba(255,255,255,.14)", background: "rgba(0,0,0,.35)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><NavIcon name="back" size={22} color="#fff" /></button>
+          <button onClick={onOpenNotif} title="Impostazioni" aria-label="Apri le impostazioni" style={{ position: "absolute", top: "calc(12px + var(--bw-sat, env(safe-area-inset-top, 0px)))", right: 14, width: 44, height: 44, borderRadius: "50%", border: "1px solid rgba(255,255,255,.14)", background: "rgba(0,0,0,.35)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><NavIcon name="gear" size={20} color="#fff" sw={1.9} /></button>
         </div>
         {/* IDENTITÀ */}
         <div style={{ padding: "0 18px", marginTop: -58, position: "relative", display: "flex", alignItems: "flex-end", gap: 14 }}>
@@ -3661,7 +3667,7 @@ function ProfileView({ onDeleteAccount, onGender, user, posts, onLogout, onBack,
           </div>}
           <button onClick={onLogout} style={{ width: "100%", marginTop: 12, padding: 13, minHeight: 46, borderRadius: 14, border: `1px solid ${RED}55`, background: "rgba(240,86,91,.08)", color: "#FFB4B6", fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontFamily: "'Inter',sans-serif" }}><NavIcon name="logout" size={16} color="#FFB4B6" /> Logout</button>
           {onDeleteAccount && <button onClick={onDeleteAccount} style={{ width: "100%", marginTop: 10, padding: 12, minHeight: 44, borderRadius: 14, border: "none", background: "none", color: "#FFB4B6", fontWeight: 600, fontSize: 13.5, cursor: "pointer", fontFamily: "'Inter',sans-serif", opacity: .85 }}>Elimina il mio account</button>}{/* 14.74 */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, color: TXT2, fontSize: 12.5, fontWeight: 600, marginTop: 14, paddingBottom: "calc(24px + env(safe-area-inset-bottom, 0px))", letterSpacing: ".03em" }}><NavIcon name="bee" size={14} color={HONEY2} sw={1.8} />Beeweat v{APP_VERSION}</div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, color: TXT2, fontSize: 12.5, fontWeight: 600, marginTop: 14, paddingBottom: "calc(24px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))", letterSpacing: ".03em" }}><NavIcon name="bee" size={14} color={HONEY2} sw={1.8} />Beeweat v{APP_VERSION}</div>
         </div>
       </div>
       {editing && <AvatarEditor current={user.avatar} onPick={a => { onAvatar(a); setEditing(false); }} onClose={() => setEditing(false)} />}
@@ -3695,10 +3701,10 @@ function UserProfileView({ profile, posts, events, isFollowing, onFollow, onBack
   return (
     <>
       <div style={{ flex: 1, overflowY: "auto", background: BODY, position: "relative" }}>
-        <div style={{ position: "relative", height: 230, paddingTop: "env(safe-area-inset-top, 0px)", boxSizing: "content-box", background: cover ? NIGHT3 : "linear-gradient(180deg,#0E2A5C 0%,#1F4C9E 50%,#8FC1EC 100%)", overflow: "hidden" }}>
+        <div style={{ position: "relative", height: 230, paddingTop: "var(--bw-sat, env(safe-area-inset-top, 0px))", boxSizing: "content-box", background: cover ? NIGHT3 : "linear-gradient(180deg,#0E2A5C 0%,#1F4C9E 50%,#8FC1EC 100%)", overflow: "hidden" }}>
           {cover && <img src={cover} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block" }} />}
           <div style={{ position: "absolute", inset: 0, background: `linear-gradient(to bottom, rgba(0,0,0,.3), rgba(0,0,0,0) 35%, ${NIGHT} 100%)` }} />
-          <button onClick={onBack} title="Indietro" aria-label="Torna indietro" style={{ position: "absolute", top: "calc(12px + env(safe-area-inset-top, 0px))", left: 14, width: 44, height: 44, borderRadius: "50%", border: "1px solid rgba(255,255,255,.14)", background: "rgba(0,0,0,.35)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><NavIcon name="back" size={22} color="#fff" /></button>
+          <button onClick={onBack} title="Indietro" aria-label="Torna indietro" style={{ position: "absolute", top: "calc(12px + var(--bw-sat, env(safe-area-inset-top, 0px)))", left: 14, width: 44, height: 44, borderRadius: "50%", border: "1px solid rgba(255,255,255,.14)", background: "rgba(0,0,0,.35)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><NavIcon name="back" size={22} color="#fff" /></button>
         </div>
         <div style={{ padding: "0 18px", marginTop: -58, position: "relative", display: "flex", alignItems: "flex-end", gap: 14 }}>
           <div style={{ position: "relative", flexShrink: 0 }}>
@@ -4667,7 +4673,7 @@ function SearchView({ people, events, places, km, setKm, onClose, onPerson, onPl
   return (
     <div style={{ position: "absolute", inset: 0, background: BODY, zIndex: 80, display: "flex", flexDirection: "column" }}>
       {/* barra di ricerca */}
-      <div style={{ background: HBLUE, padding: "12px 14px", paddingTop: "calc(12px + env(safe-area-inset-top, 0px))", display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
+      <div style={{ background: HBLUE, padding: "12px 14px", paddingTop: "calc(12px + var(--bw-sat, env(safe-area-inset-top, 0px)))", display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
         <button onClick={onClose} aria-label="Torna indietro" title="Indietro" style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", width: 44, height: 44, margin: "-9px", padding: 0, flexShrink: 0 }}><NavIcon name="back" size={26} color="#fff" /></button>
         <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, background: CARD, borderRadius: 12, padding: "9px 12px" }}>
           <NavIcon name="search" size={18} color={TXT2} />
@@ -4758,7 +4764,7 @@ function AppInner() {
         const fromServer = () => m.getCurrentProfile().then(p => { if (p) setUser({ name: p.name, city: p.city || "", mine: true, avatar: p.avatar_url || "🌤️", readReceipts: p.read_receipts !== false, gender: p.gender || null }); }).catch(() => {});
         fromServer();
         // 14.52: mai chiamare Supabase dentro questo evento (tiene un lucchetto: la registrazione restava in attesa) → si rimanda di un giro
-        m.supabase.auth.onAuthStateChange((ev, ses) => { if ((ev === "SIGNED_IN" || ev === "TOKEN_REFRESHED") && ses) setTimeout(fromServer, 0); if (ev === "SIGNED_OUT") { setUser(null); try { localStorage.removeItem("bw_profile"); } catch (_) {} } });
+        m.supabase.auth.onAuthStateChange((ev, ses) => { if ((ev === "SIGNED_IN" || ev === "TOKEN_REFRESHED") && ses) setTimeout(fromServer, 0); if (ev === "SIGNED_OUT") { setUser(null); try { localStorage.removeItem("bw_profile"); localStorage.removeItem("bw_cfg_uid"); } catch (_) {} } });
       })
       .catch(() => {});                          // modulo assente (anteprima): resta la demo
   }, []);
@@ -4819,8 +4825,13 @@ function AppInner() {
     (async () => { try {
       const p = await sb.getCurrentProfile();
       if (p?.notif_prefs) setNotif(n => ({ ...n, ...p.notif_prefs }));
+      cfgRef.current = { uid: p?.id || null, app: p?.notif_prefs?.app || null, ready: !!p };   // 15.06
+      setCfgTick(t => t + 1);
     } catch (_) {} })();
   }, [sb, user]);
+  const cfgRef = useRef({ uid: null, app: null, ready: false });   // 15.06: la configurazione salvata sul profilo
+  const [cfgTick, setCfgTick] = useState(0);
+  const notifRef = useRef(notif); notifRef.current = notif;
   const saveNotif = next => {
     setNotif(next);
     if (!sb?.isConfigured) return;
@@ -5091,12 +5102,19 @@ function AppInner() {
     if (seen.includes(id)) return;
     const t = setTimeout(() => {
       try { localStorage.setItem("bw_off_seen", JSON.stringify([...seen, id].slice(-30))); } catch (_) {}
-      setNotifToast(cur => cur || { kind: "official", text: "Allerta ufficiale: " + officialLine(a) });
-      try { playChime(); } catch (_) {}
-      setTimeout(() => setNotifToast(cur => cur?.kind === "official" ? null : cur), 9000);
+      const text = "Allerta ufficiale: " + officialLine(a);
+      const local = () => {   // senza server (o senza l'SQL della 15.06): avviso in alto e riga in campanella, solo su questo telefono
+        setNotifToast(cur => cur || { kind: "official", text });
+        try { playChime(); } catch (_) {}
+        setTimeout(() => setNotifToast(cur => cur?.kind === "official" ? null : cur), 9000);
+        setAlerts(al => al.some(x => x.alert_key === "off|" + id) ? al : [{ id: "loc_" + Date.now(), type: "alert", text, alert_key: "off|" + id, read: false, created_at: new Date().toISOString() }, ...al]);
+      };
+      // 15.06: l'allerta va in campanella (Avvisi) e da lì parte la notifica sul telefono; una volta sola per allerta, su tutti i dispositivi
+      if (sb?.isConfigured && sb.selfAlert) sb.selfAlert("off|" + id, text).catch(local);
+      else local();
     }, 2500);   // aspetta la regione: così non annuncia l'allerta di una regione vicina
     return () => clearTimeout(t);
-  }, [official, user]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [official, user, sb]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!geo) return;
     let stop = false;
@@ -5562,6 +5580,12 @@ function AppInner() {
     if (!sb?.isConfigured || !user || !geo || !notif?.enabled || !notif?.allerte) return;
     const gb = blurCoords(geo.lat, geo.lng); sb.saveMyLocation(gb.lat, gb.lng).catch(() => {});   // la zona, mai la casa
   }, [sb, user, geoKey, notif?.enabled, notif?.allerte]);
+  // 15.06: accanto alla zona va la regione, così la sentinella sul server sceglie l'allerta della regione giusta anche ad app chiusa
+  useEffect(() => {
+    if (!sb?.isConfigured || !sb.saveMyRegion || !user || !geo || !region || !notif?.enabled || !notif?.allerte) return;
+    const t = setTimeout(() => sb.saveMyRegion(region).catch(() => {}), 4000);   // dopo il salvataggio della zona
+    return () => clearTimeout(t);
+  }, [sb, user, geoKey, region, notif?.enabled, notif?.allerte]);
   // Memoria di scorrimento: al ritorno da post/chat/profili si resta dove si era
   const scrollMem = useRef({});
   useEffect(() => {
@@ -5841,6 +5865,7 @@ function AppInner() {
   };
   const openAlertChat = a => {
     markAlertRead(a);
+    if (a.type === "alert" && (String(a.alert_key || "").startsWith("off|") || /^Allerta ufficiale/.test(a.text || ""))) { setOverlay(null); setTab("beecast"); return; }   // 15.06: le allerte ufficiali si leggono in BeeCast
     if (a.type === "alert") { setOverlay(null); setTab("eventi"); return; }   // le allerte vivono negli Eventi
     if (a.type === "nudge") { setOverlay("post"); return; }
     if (a.type === "followEvent") {                                   // dritti alla pagina Eventi, sulla card giusta
@@ -6051,6 +6076,41 @@ function AppInner() {
   const [placeFavs, setPlaceFavs] = useState(() => {   // luoghi seguiti: persistenti
     try { return JSON.parse(localStorage.getItem("bw_place_favs") || "[]"); } catch (_) { return []; }
   });
+  // 15.06: la configurazione (Raggio, lingua, strati del Radar, luoghi seguiti, preferiti) vive anche sul profilo.
+  // Dopo un logout, su un telefono nuovo o dopo una reinstallazione si ritrova tutto com'era; le notifiche erano già sul profilo.
+  const cfgSnap = () => {
+    const g = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+    const j = (k, d) => { try { return JSON.parse(g(k) || "null") ?? d; } catch (_) { return d; } };
+    return { km, lang: g("bw_lang") || "", radar: j("bw_radar_layers", null), places: placeFavs.slice(0, 60), favs: favs.slice(-200) };
+  };
+  useEffect(() => {   // all'accesso: se questo telefono non ha ancora la configurazione di quest'ape, arriva dal profilo
+    const c = cfgRef.current; if (!c.ready || !c.uid || !user) return;
+    let mine = null; try { mine = localStorage.getItem("bw_cfg_uid"); } catch (_) {}
+    if (mine === c.uid) return;
+    try { localStorage.setItem("bw_cfg_uid", c.uid); } catch (_) {}
+    const a = c.app; if (!a) return;
+    try {
+      if (a.km >= 1 && a.km <= 100) setKm(snapKm(+a.km));
+      if (Array.isArray(a.places)) { setPlaceFavs(a.places); localStorage.setItem("bw_place_favs", JSON.stringify(a.places)); }
+      if (Array.isArray(a.favs)) { setFavs(a.favs); localStorage.setItem("bw_favs", JSON.stringify(a.favs)); }
+      if (a.radar && typeof a.radar === "object") localStorage.setItem("bw_radar_layers", JSON.stringify(a.radar));
+      if ((a.lang === "it" || a.lang === "en") && a.lang !== getLangChoice()) { const was = getLang(); setLangChoice(a.lang); if (getLang() !== was) setTimeout(() => window.location.reload(), 600); }
+    } catch (_) {}
+  }, [cfgTick, user]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {   // quando cambia qualcosa: sul profilo, senza fretta (una scrittura sola per più ritocchi)
+    const c = cfgRef.current; if (!sb?.isConfigured || !user || !c.ready || !c.uid) return;
+    let mine = null; try { mine = localStorage.getItem("bw_cfg_uid"); } catch (_) {}
+    if (mine !== c.uid) return;                                   // prima si carica, poi si salva
+    const t = setTimeout(() => {
+      const snap = cfgSnap();
+      if (JSON.stringify(snap) === JSON.stringify(c.app || null)) return;
+      c.app = snap;
+      const next = { ...notifRef.current, app: snap };
+      setNotif(next);
+      sb.supabase.from("profiles").update({ notif_prefs: next }).eq("id", c.uid).then(() => {}, () => {});
+    }, 2500);
+    return () => clearTimeout(t);
+  }, [sb, user, km, favs, placeFavs, cfgTick, overlay, tab]);   // eslint-disable-line react-hooks/exhaustive-deps
   const togglePlaceFav = name => setPlaceFavs(f => {
     const next = f.includes(name) ? f.filter(x => x !== name) : [...f, name];
     try { localStorage.setItem("bw_place_favs", JSON.stringify(next)); } catch (_) {}
@@ -6140,7 +6200,7 @@ function AppInner() {
         await sb.createPost({ file: dataURLtoBlob(it.img), video: (typeof Blob !== "undefined" && it.video instanceof Blob) ? it.video : null, caption: it.caption, condition: it.cond, lat: it.lat, lng: it.lng, precision: it.precision || null, camDeg: it.camDeg, camDir: it.camDir, city: itCity, createdAt: it.ts ? new Date(it.ts).toISOString() : undefined, aiClass: it.aiClass, aiScore: it.aiScore, temp: it.temp ?? null });
         sent++;
       } catch (e) {
-        if (sessionLost(e)) { remain.push(it); break; }
+        if (await sessionLost(e)) { remain.push(it); break; }
         it.tries = (it.tries || 0) + 1; it.lastErr = String(e?.message || e).slice(0, 120);
         remain.push(it);                                          // 14.64: non si arrende mai: resta nello zaino, si riprova
       }
@@ -6248,7 +6308,7 @@ function AppInner() {
         } catch (e) {
           clearTemp();
           if (isNetErr(e)) toOutbox();
-          else if (!sessionLost(e)) { failAlert("Pubblicazione non riuscita", e); localAdd(); }
+          else if (!(await sessionLost(e))) { failAlert("Pubblicazione non riuscita", e); localAdd(); }
         }
       })();
     } else localAdd();
@@ -6376,10 +6436,19 @@ function AppInner() {
     if (sb?.isConfigured && typeof e.id === "string" && e.id.includes("-"))
       sb.deleteEvent(e.id).catch(err => { failAlert("Eliminazione non riuscita", err); setSocialTick(t => t + 1); });
   };
-  const sessionLost = err => {
+  // 15.06: prima bastava un errore passeggero (rete che si sveglia, sessione in rinnovo) per buttare fuori l'ape.
+  // Ora si prova a rinnovare la sessione: si esce solo se il server risponde che non è più valida.
+  const sessionLost = async err => {
     if (!/autenticat|jwt|token|session/i.test(String(err?.message || err))) return false;
+    if (!sb?.isConfigured) return false;
+    try {
+      const { data, error } = await sb.supabase.auth.refreshSession();
+      if (!error && data?.session) return false;                                   // sessione viva: era un inciampo, si riprova dopo
+      const st = error?.status; const m = String(error?.message || "");
+      if (!(st === 400 || st === 401 || st === 403 || /invalid refresh|refresh token not found|already used|session.*(missing|not found|expired)/i.test(m))) return false;   // rete o server occupato: non si esce
+    } catch (_) { return false; }
     alert("La tua sessione non è più valida: accedi di nuovo per continuare. 🐝");
-    if (sb?.isConfigured) sb.logout().catch(() => {});
+    sb.logout().catch(() => {});
     setUser(null);
     return true;
   };
@@ -6394,7 +6463,7 @@ function AppInner() {
     }
     if (sb?.isConfigured) {
       try { await sb.createEvent(ee); setSocialTick(t => t + 1); }
-      catch (err) { if (!sessionLost(err)) alert("Evento non salvato: " + (err?.message || err)); }
+      catch (err) { if (!(await sessionLost(err))) alert("Evento non salvato: " + (err?.message || err)); }
       return;
     }
     const id = nextId; setNextId(n => n + 1);
@@ -6424,7 +6493,7 @@ function AppInner() {
     return { photo: { src: p.img, caption: p.caption, items, index }, back: o };
   });
   if (overlay === "archive") return wrap(<ArchiveView posts={archive.posts} loading={archive.loading} who={archive.who} onBack={() => setOverlay(archive.back || "profile")} onStar={onStar} onChat={openChatFromPost} onOpenUser={openUser} onOpenPhoto={openPhoto} onView={onView} />);
-  if (overlay === "profile") return wrap(<ProfileView km={km} setKm={setKm} user={user} posts={withAward(allPosts)} postsCount={myPostCount} onlineCount={onlineCount} geoPrecise={true} onToggleGeo={null} onArchive={sb?.isConfigured && sb.getArchivedPosts ? openArchive : undefined} onDeleteAccount={sb?.isConfigured ? () => setDelAsk(true) : undefined} onLogout={() => { if (sb?.isConfigured) sb.logout().catch(() => {}); try { localStorage.removeItem("bw_profile"); } catch (_) {} setUser(null); setTab("feed"); setOverlay(null); }} onBack={() => setOverlay(null)} onAvatar={saveAvatar} onOpenNotif={() => setOverlay("notif")} notif={notif} onDelete={deletePost} onEdit={p => setEditTarget(p)} onOpenPhoto={openPhoto}
+  if (overlay === "profile") return wrap(<ProfileView km={km} setKm={setKm} user={user} posts={withAward(allPosts)} postsCount={myPostCount} onlineCount={onlineCount} geoPrecise={true} onToggleGeo={null} onArchive={sb?.isConfigured && sb.getArchivedPosts ? openArchive : undefined} onDeleteAccount={sb?.isConfigured ? () => setDelAsk(true) : undefined} onLogout={() => { if (sb?.isConfigured) sb.logout().catch(() => {}); try { localStorage.removeItem("bw_profile"); localStorage.removeItem("bw_cfg_uid"); } catch (_) {} cfgRef.current = { uid: null, app: null, ready: false }; setUser(null); setTab("feed"); setOverlay(null); }} onBack={() => setOverlay(null)} onAvatar={saveAvatar} onOpenNotif={() => setOverlay("notif")} notif={notif} onDelete={deletePost} onEdit={p => setEditTarget(p)} onOpenPhoto={openPhoto}
     onRename={async () => {
       const r = await ask({ title: "Il tuo nome", text: "È il nome che le altre api vedono sui tuoi cieli.", confirmLabel: "Salva", fields: [{ k: "name", label: "Nome su Beeweat", value: user.name, min: 2, minMsg: "Il nome è troppo corto." }] });   // 14.85
       if (!r) return;
@@ -6468,7 +6537,7 @@ function AppInner() {
   if (overlay?.photo) return wrap(<PhotoViewer src={overlay.photo.src} caption={overlay.photo.caption} items={overlay.photo.items} index={overlay.photo.index} onClose={() => setOverlay(overlay.back || null)} />);
   if (overlay === "alerts") return wrap(
     <div className="scr" style={{ background: BODY, minHeight: "100%", height: "100%", overflowY: "auto" }}>
-      <div style={{ background: HBLUE, color: "#fff", padding: "14px 16px", paddingTop: "calc(14px + env(safe-area-inset-top, 0px))", display: "flex", alignItems: "center", gap: 12, position: "sticky", top: 0, zIndex: 5 }}>{/* 15.01: sotto l'orologio dell'iPhone, «‹ Avvisi» sempre visibile */}
+      <div style={{ background: HBLUE, color: "#fff", padding: "14px 16px", paddingTop: "calc(14px + var(--bw-sat, env(safe-area-inset-top, 0px)))", display: "flex", alignItems: "center", gap: 12, position: "sticky", top: 0, zIndex: 5 }}>{/* 15.01: sotto l'orologio dell'iPhone, «‹ Avvisi» sempre visibile */}
         <button onClick={() => setOverlay(null)} aria-label="Torna indietro" title="Indietro" style={{ background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", width: 44, height: 44, margin: "-9px", padding: 0, flexShrink: 0 }}><NavIcon name="back" size={26} color="#fff" sw={2} /></button>
         <span style={{ fontFamily: "'Inter',sans-serif", fontWeight: 700, fontSize: 18, flex: 1 }}>Avvisi</span>
         {unreadCount > 0 && <button onClick={markAllRead} style={{ background: "rgba(255,255,255,.16)", border: "none", color: "#fff", fontSize: 12, fontWeight: 600, borderRadius: 14, padding: "6px 12px", cursor: "pointer", fontFamily: "'Inter',sans-serif" }}>Segna tutti letti</button>}
@@ -6608,9 +6677,9 @@ function AppInner() {
     <Frame>
       <Header overlay={tab === "feed"} title={titles[tab]} left={<button onClick={() => setOverlay("profile")} aria-label="Apri il tuo profilo" title="Profilo" style={{ padding: 0, width: 44, height: 44, borderRadius: "50%", background: MIST, border: `1.5px solid ${LINE}`, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}><UserAvatar src={user.avatar} size={41} ring={false} /></button>} right={rightBtn} />
       {notifToast && (
-        <div onClick={() => { const k = notifToast; setNotifToast(null); routeNotifTap(k.kind, k.from); }} style={{ position: "fixed", top: "calc(12px + env(safe-area-inset-top, 0px))", left: 12, right: 12, margin: "0 auto", zIndex: 400, background: "#1E2B3D", color: "#fff", borderRadius: 14, padding: "10px 16px", boxShadow: "0 8px 26px rgba(0,0,0,.38)", display: "flex", gap: 10, alignItems: "center", maxWidth: 380, width: "fit-content", cursor: "pointer" }} className="fade-up">
+        <div onClick={() => { const k = notifToast; setNotifToast(null); routeNotifTap(k.kind, k.from); }} style={{ position: "fixed", top: "calc(12px + var(--bw-sat, env(safe-area-inset-top, 0px)))", left: 12, right: 12, margin: "0 auto", zIndex: 400, background: "#1E2B3D", color: "#fff", borderRadius: 14, padding: "10px 16px", boxShadow: "0 8px 26px rgba(0,0,0,.38)", display: "flex", gap: 10, alignItems: "center", maxWidth: 380, width: "fit-content", cursor: "pointer" }} className="fade-up">
           <span style={{ fontSize: 18, flexShrink: 0, display: "flex" }}>{notifToast.kind === "thanks" ? <span style={{ width: 24, height: 24, borderRadius: "50%", background: HONEY, display: "flex", alignItems: "center", justifyContent: "center" }}><NavIcon name="check" size={14} color={INK} sw={3} /></span> : notifToast.kind === "alert" ? "⛈️" : notifToast.kind === "official" ? "⚠️" : notifToast.kind === "broadcast" ? "📣" : notifToast.kind === "followPost" ? "📸" : notifToast.kind === "follow" ? "🐝" : "💬"}</span>
-          <span style={{ fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: notifToast.kind === "official" ? "normal" : "nowrap", lineHeight: 1.3 }}>{notifToast.text}</span>
+          <span style={{ fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: (notifToast.kind === "official" || notifToast.kind === "alert") ? "normal" : "nowrap", lineHeight: 1.3 }}>{notifToast.text}</span>
         </div>
       )}
       {showWeather && <WeatherPanel commentCount={totalComments} wx={wx} onOpenChat={() => openPlaceChat({ name: locName || user.city || "Beeweat" }, null)} />}
@@ -6687,7 +6756,7 @@ function UpdateBanner() {
   };
   return (
     <div onClick={hardReload} role="button" aria-label={stuck ? "Aggiornamento non riuscito: chiudi e riapri l'app" : `Aggiorna a Beeweat ${nv}`}
-      style={{ position: "fixed", top: "calc(10px + env(safe-area-inset-top, 0px))", left: 12, right: 12, zIndex: 600, background: "linear-gradient(135deg,#F0B929,#E0A315)", color: "#3A2B05", borderRadius: 14, padding: "12px 16px", fontSize: 13.5, fontWeight: 600, fontFamily: "'Inter',sans-serif", boxShadow: "0 8px 26px rgba(224,163,21,.45)", display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
+      style={{ position: "fixed", top: "calc(10px + var(--bw-sat, env(safe-area-inset-top, 0px)))", left: 12, right: 12, zIndex: 600, background: "linear-gradient(135deg,#F0B929,#E0A315)", color: "#3A2B05", borderRadius: 14, padding: "12px 16px", fontSize: 13.5, fontWeight: 600, fontFamily: "'Inter',sans-serif", boxShadow: "0 8px 26px rgba(224,163,21,.45)", display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
       <span style={{ fontSize: 18 }}>🐝</span>
       <span style={{ flex: 1 }}>{stuck ? <>Beeweat v{nv} non è ancora arrivata: <b>chiudi del tutto l'app e riaprila</b> (oppure tocca di nuovo)</> : <>È pronta <b>Beeweat v{nv}</b> — tocca qui per aggiornare</>}</span>
       <span style={{ fontSize: 16 }}>🔄</span>
