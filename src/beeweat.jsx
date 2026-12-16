@@ -6,7 +6,7 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "15.06";
+const APP_VERSION = "15.07";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 const urlB64ToU8 = b64 => {
@@ -1233,7 +1233,7 @@ function BottomNav({ tab, setTab, onPlus, overlay }) {   // 14.40: nel Feed la b
     );
   };
   return (
-    <div style={{ display: "flex", alignItems: "center", background: overlay ? "linear-gradient(to top, rgba(5,10,30,.96) 0%, rgba(5,10,30,.82) 60%, rgba(5,10,30,0) 100%)" : NAV, minHeight: 66, padding: overlay ? "18px 6px 6px" : "8px 6px 6px", paddingBottom: "calc(6px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))", flexShrink: 0, borderTop: overlay ? "none" : `1px solid ${LINE}`, ...(overlay ? { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 20 } : {}) }}>
+    <div style={{ display: "flex", alignItems: "center", background: overlay ? "linear-gradient(to top, rgba(5,10,30,.96) 0%, rgba(5,10,30,.82) 60%, rgba(5,10,30,0) 100%)" : NAV, minHeight: 66, padding: (overlay ? "18px" : "8px") + " 6px calc(6px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))" /* 15.07: un valore solo. Prima, cambiando pagina, il margine in basso si azzerava e la barra finiva sotto i tasti di sistema */, flexShrink: 0, borderTop: overlay ? "none" : `1px solid ${LINE}`, ...(overlay ? { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 20 } : {}) }}>
       {tabs.slice(0, 2).map(Tab)}
       <button onClick={() => (onFeed && onPlus ? onPlus() : setTab("feed"))} title={onFeed && onPlus ? "Nuovo cielo" : "Feed"} aria-label={onFeed && onPlus ? "Scatta un nuovo cielo" : "Apri il feed"} style={{ flex: 1, minWidth: 0, minHeight: 50, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, background: "none", border: "none", cursor: "pointer", padding: "4px 0" }}>
         <span style={{ width: 64, height: 64, marginTop: -34, display: "flex", alignItems: "center", justifyContent: "center", filter: "drop-shadow(0 10px 22px rgba(245,184,46,.45))" }}>{/* 14.34: esagono miele */}
