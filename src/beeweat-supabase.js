@@ -660,8 +660,31 @@ export async function resetPassword(email) {
   return true;
 }
 
+// 15.08 — Widget iPhone dell'area riservata (solo app iPhone con il guscio che ha il plugin «BeeweatWidget»).
+// L'admin collegato riceve dal server una chiave privata per questo telefono; il guscio la tiene nello spazio
+// condiviso con il widget. Il widget legge i dati con bw_widget_admin(chiave). All'uscita la chiave si spegne.
+const widgetNative = (method, args = {}) => {
+  const C = typeof window !== "undefined" ? window.Capacitor : null;
+  if (!C || !C.isNativePlatform || !C.isNativePlatform() || !C.nativePromise) return Promise.reject(new Error("no-native"));
+  return C.nativePromise("BeeweatWidget", method, args);
+};
+export async function syncAdminWidget(isAdmin) {
+  let st; try { st = await widgetNative("status"); } catch (_) { return "unsupported"; }   // sito, Android o guscio senza widget
+  if (!st || !st.device) return "unsupported";
+  if (!isAdmin) {
+    if (st.hasToken) { try { await supabase.rpc("bw_widget_token_revoke", { p_device: st.device }); } catch (_) {} await widgetNative("clear").catch(() => {}); }
+    return "off";
+  }
+  if (st.hasToken) return "on";
+  const { data, error } = await supabase.rpc("bw_widget_token_create", { p_device: st.device });
+  if (error) throw error;
+  await widgetNative("setToken", { token: data, url: SUPABASE_URL, key: SUPABASE_ANON_KEY });
+  return "on";
+}
+
 export async function logout() {
   try { const t = localStorage.getItem("bw_devtok"); if (t) await removeDeviceToken(t); } catch (_) {}   // 14.99: chi esce non riceve più notifiche su questo telefono
+  try { await syncAdminWidget(false); } catch (_) {}   // 15.08: il widget dell'area riservata si spegne su questo telefono
   // 15.06: si esce SOLO da questo dispositivo. Prima l'uscita valeva per tutti (iPhone, Android, sito):
   // bastava uscire da uno per ritrovarsi fuori anche sugli altri, con email e password da riscrivere.
   await supabase.auth.signOut({ scope: "local" });

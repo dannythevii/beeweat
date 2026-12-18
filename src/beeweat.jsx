@@ -6,7 +6,7 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "15.07";
+const APP_VERSION = "15.08";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 const urlB64ToU8 = b64 => {
@@ -5464,6 +5464,7 @@ function AppInner() {
     (async () => { try {
       const p = await sb.getCurrentProfile();
       setIsAdmin(!!p?.is_admin);
+      if (isNativeApp() && sb.syncAdminWidget) sb.syncAdminWidget(!!p?.is_admin).catch(() => {});   // 15.08: widget iPhone dell'area riservata
       setBanInfo(p?.banned_until && new Date(p.banned_until) > new Date() ? { until: p.banned_until, reason: p.ban_reason } : null);
     } catch (_) {} })();
   }, [sb, user]);
