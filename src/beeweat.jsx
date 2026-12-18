@@ -6,9 +6,11 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "15.07";
+const APP_VERSION = "15.09";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
+// 15.09: l'app Android (guscio Capacitor): lì lo schermo passa sotto i tasti di sistema
+const isAndroidApp = () => { try { const C = window.Capacitor; if (!isNativeApp()) return false; return (C.getPlatform && C.getPlatform() === "android") || /Android/i.test(navigator.userAgent || ""); } catch (_) { return false; } };
 const urlB64ToU8 = b64 => {
   const pad = "=".repeat((4 - (b64.length % 4)) % 4);
   const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
@@ -819,6 +821,8 @@ const G = `
   /* 15.06: su Android la pagina passa sotto i tasti di sistema (triangolo, cerchio, quadrato) e sotto la barra dell'ora:
      lo spazio giusto lo comunica l'app Android nelle variabili --safe-area-inset-*; su iPhone resta quello di sempre. */
   :root { --bw-sab: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px)); --bw-sat: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)); }
+  /* 15.09: su Android tutta l'app si ferma sopra i tasti di sistema (lo fa la cornice), quindi le singole schermate non aggiungono altro spazio */
+  html.bw-android { --bw-sab: 0px; }
   .safe-top { padding-top: var(--bw-sat, env(safe-area-inset-top, 0px)); }
   .safe-bottom { padding-bottom: var(--bw-sab, env(safe-area-inset-bottom, 0px)); }
   ::-webkit-scrollbar { width: 4px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: ${TXT2}66; border-radius: 4px; }
@@ -4731,16 +4735,30 @@ function Frame({ children }) {
       if (raf) cancelAnimationFrame(raf);
     };
   }, []);
+  // 15.09: su Android la cornice intera finisce sopra i tasti di sistema (triangolo, cerchio, quadrato): vale per ogni schermata,
+  // anche «Nuovo cielo», chat e fogli. Lo spazio lo comunica l'app Android nella variabile --safe-area-inset-bottom.
+  const [bot, setBot] = useState(0);
+  useEffect(() => {
+    if (!isAndroidApp()) return;
+    const root = document.documentElement; root.classList.add("bw-android");
+    const readBot = () => { let v = 0; try { v = parseFloat(getComputedStyle(root).getPropertyValue("--safe-area-inset-bottom")) || 0; } catch (_) {} setBot(v > 0 && v < 120 ? Math.round(v) : 0); };
+    readBot();
+    let mo = null; try { mo = new MutationObserver(readBot); mo.observe(root, { attributes: true, attributeFilter: ["style"] }); } catch (_) {}
+    const iv = setInterval(readBot, 3000);
+    window.addEventListener("resize", readBot);
+    return () => { if (mo) mo.disconnect(); clearInterval(iv); window.removeEventListener("resize", readBot); root.classList.remove("bw-android"); };
+  }, []);
+  const H = Math.max(200, vp.h - bot);
   const DESIGN_W = 390;            // larghezza di riferimento (telefono base)
   const MAX_W = 520;               // oltre questa larghezza resta centrato (tablet/desktop)
   const visualW = Math.min(vp.w, MAX_W);
   const scale = visualW / DESIGN_W;          // proporzionale alla grandezza del telefono
-  const frameH = vp.h / scale;               // così, scalato, riempie esattamente l'altezza
+  const frameH = H / scale;               // così, scalato, riempie esattamente l'altezza
   const isWide = vp.w > MAX_W;
   return (
     <>
       <style>{G}</style>
-      <div style={{ position: "fixed", left: 0, right: 0, top: 0, height: vp.h, transform: vp.top ? `translateY(${vp.top}px)` : "none", background: isWide ? "#C7D9E8" : BODY, display: "flex", justifyContent: "center", alignItems: "flex-start", overflow: "hidden" }}>{/* 14.58: alta quanto l'area visibile */}
+      <div style={{ position: "fixed", left: 0, right: 0, top: 0, height: H, transform: vp.top ? `translateY(${vp.top}px)` : "none", background: isWide ? "#C7D9E8" : BODY, display: "flex", justifyContent: "center", alignItems: "flex-start", overflow: "hidden" }}>{/* 14.58: alta quanto l'area visibile */}
         <div style={{ position: "relative", width: DESIGN_W, height: frameH, transform: `scale(${scale})`, transformOrigin: "top center", display: "flex", flexDirection: "column", overflow: "hidden", background: BODY, boxShadow: isWide ? "0 0 50px rgba(20,40,65,.28)" : "none" }}>
           {children}
         </div>
@@ -5464,6 +5482,7 @@ function AppInner() {
     (async () => { try {
       const p = await sb.getCurrentProfile();
       setIsAdmin(!!p?.is_admin);
+      if (isNativeApp() && sb.syncAdminWidget) sb.syncAdminWidget(!!p?.is_admin).catch(() => {});   // 15.08: widget iPhone dell'area riservata
       setBanInfo(p?.banned_until && new Date(p.banned_until) > new Date() ? { until: p.banned_until, reason: p.ban_reason } : null);
     } catch (_) {} })();
   }, [sb, user]);
