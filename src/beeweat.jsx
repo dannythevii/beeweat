@@ -6,7 +6,7 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "15.09";
+const APP_VERSION = "15.10";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 // 15.09: l'app Android (guscio Capacitor): lì lo schermo passa sotto i tasti di sistema
@@ -981,6 +981,8 @@ function AuthScreen({ onLogin, sb }) {
   const [info, setInfo] = useState(null);
   const [recoverEmail, setRecoverEmail] = useState("");
   const [recoverSent, setRecoverSent] = useState(false);
+  const [mailMsg, setMailMsg] = useState(null);   // 15.10: pagina «Conferma la tua email»
+  const [resent, setResent] = useState(null);
   const HINTS = { name: "Come vuoi farti chiamare", city: "Es. Capri", email: "nome@esempio.it", password: type => type === "password" ? "Almeno 8 caratteri" : "" };   // 14.22
   const inp = (ph, k, type = "text") => <label style={{ display: "flex", flexDirection: "column", gap: 5 }}>
     <span style={{ fontSize: 12, fontWeight: 600, color: TXT2, letterSpacing: ".04em", textTransform: "uppercase" }}>{ph}</span>
@@ -1004,8 +1006,7 @@ function AuthScreen({ onLogin, sb }) {
             onLogin({ name: form.name || "Utente Bee", city: form.city || "" });   // 14.70: dentro subito
             return;
           } catch (_) {
-            setInfo("Registrazione inviata! Controlla la tua email e conferma il link, poi accedi.");
-            setMode("login");
+            setInfo(null); setMode("login"); setView("confirm");   // 15.10: una pagina intera che spiega cosa fare
           }
         } else {
           await T(sb.loginEmail({ email: form.email, password: form.password }));
@@ -1017,7 +1018,7 @@ function AuthScreen({ onLogin, sb }) {
         let m = e?.message || e?.error_description || e?.msg || "";
         if (m === "timeout") { setAuthErr("Il server non risponde. Controlla la connessione e riprova tra qualche secondo."); setBusy(false); return; }   // 14.51
         if (!m || m === "{}") { try { m = JSON.stringify(e, Object.getOwnPropertyNames(e || {})); } catch (_) { m = String(e); } }
-        setAuthErr(m.includes("Invalid login") ? "Email o password errati." : /confirm/i.test(m) ? "Devi prima confermare l'email: controlla la posta." : m.includes("already registered") ? "Email già registrata: prova ad accedere." : /fetch|network/i.test(m) ? "Impossibile raggiungere il server: controlla che il progetto Supabase sia attivo (non in pausa) e l'URL delle chiavi." : "Errore: " + m);
+        setAuthErr(m.includes("Invalid login") ? "Email o password errati." : /confirm/i.test(m) ? (setTimeout(() => setView("confirm"), 0), "Devi prima confermare l'email: controlla la posta.") : m.includes("already registered") ? "Email già registrata: prova ad accedere." : /fetch|network/i.test(m) ? "Impossibile raggiungere il server: controlla che il progetto Supabase sia attivo (non in pausa) e l'URL delle chiavi." : "Errore: " + m);
       } finally { setBusy(false); }
     } else {
       onLogin({ name: form.name || "Utente Bee", city: form.city || "" });
@@ -1051,6 +1052,59 @@ function AuthScreen({ onLogin, sb }) {
   );
 
   // ── RECUPERO PASSWORD ──
+  // 15.10: dopo l'iscrizione molte api non capivano che bisogna confermare l'email. Ora c'è una pagina dedicata:
+  // dice cosa fare, apre il programma di posta e, a conferma fatta, fa entrare senza riscrivere email e password.
+  const mailTarget = () => {
+    const ua = navigator.userAgent || ""; const dom = (form.email.split("@")[1] || "").toLowerCase();
+    if (/iPhone|iPad|iPod/i.test(ua)) return "message://";
+    if (/Android/i.test(ua)) return isNativeApp() ? (/gmail|googlemail/.test(dom) || !dom ? "https://mail.google.com/mail/" : "mailto:") : "intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_EMAIL;end";
+    if (/gmail|googlemail/.test(dom)) return "https://mail.google.com/mail/";
+    if (/outlook|hotmail|live\.|msn\./.test(dom)) return "https://outlook.live.com/mail/";
+    if (/yahoo/.test(dom)) return "https://mail.yahoo.com/";
+    if (/libero|virgilio/.test(dom)) return "https://mail.libero.it/";
+    if (/icloud|me\.com|mac\.com/.test(dom)) return "https://www.icloud.com/mail";
+    return "mailto:";
+  };
+  const openMail = () => {
+    setMailMsg("Beeweat sta per aprire il programma di posta…");
+    setTimeout(() => { try { const u = mailTarget(); if (/^https:/.test(u) && !isNativeApp()) window.open(u, "_blank", "noopener"); else window.location.href = u; } catch (_) {} setMailMsg("Apri l'email di Beeweat e tocca «Conferma la mia email». Poi torna qui."); }, 1300);
+  };
+  const resendMail = async () => {
+    if (!sb?.isConfigured || resent === "wait") return;
+    setResent("wait");
+    try { const { error } = await sb.supabase.auth.resend({ type: "signup", email: form.email.trim() }); if (error) throw error; setResent("ok"); }
+    catch (e) { setResent(null); setMailMsg(/rate|seconds|limit/i.test(String(e?.message || e)) ? "Hai appena chiesto un'email: aspetta un minuto e riprova." : "Non sono riuscito a rimandare l'email. Riprova tra poco."); }
+  };
+  const enterAfterConfirm = async () => {
+    if (!sb?.isConfigured || busy) return;
+    setBusy(true); setMailMsg(null);
+    try {
+      await sb.loginEmail({ email: form.email, password: form.password });
+      try { localStorage.setItem("bw_last_email", form.email.trim()); } catch (_) {}
+      onLogin({ name: form.name || "Utente Bee", city: form.city || "" });
+    } catch (e) {
+      const m = String(e?.message || e);
+      setMailMsg(/confirm/i.test(m) ? "L'email non risulta ancora confermata. Apri la posta, tocca «Conferma la mia email» e riprova." : /fetch|network/i.test(m) ? "Connessione assente: controlla la rete e riprova." : "Non riesco a farti entrare da qui: torna all'accesso e inserisci email e password.");
+    } finally { setBusy(false); }
+  };
+  if (view === "confirm") return (
+    <div style={{ height: "100%", width: "100%", background: "linear-gradient(180deg,#0B1430 0%,#141F45 100%)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "24px 22px", overflow: "auto" }}>
+      <div className="fade-up" style={{ background: CARD, border: `1px solid ${LINE}`, borderRadius: 24, padding: "28px 22px 22px", width: "100%", maxWidth: 360, textAlign: "center" }}>
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}><div style={{ width: 64, height: 64, borderRadius: "50%", background: "rgba(245,184,46,.16)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 30 }}>✉️</div></div>
+        <div style={{ fontWeight: 700, fontSize: 20, color: TXT, marginBottom: 8 }}>Manca un solo passo</div>
+        <div style={{ fontSize: 14.5, color: TXT, lineHeight: 1.55 }}>Ti abbiamo mandato un'email a<br /><b data-notr="1" style={{ color: HONEY2, wordBreak: "break-all" }}>{form.email}</b></div>
+        <div style={{ fontSize: 14, color: TXT2, lineHeight: 1.55, marginTop: 10 }}>Aprila e tocca il tasto <b style={{ color: TXT }}>«Conferma la mia email»</b>. Senza questa conferma non puoi entrare in Beeweat.</div>
+        <button onClick={openMail} style={{ width: "100%", marginTop: 18, padding: 15, minHeight: 50, borderRadius: 14, border: "none", cursor: "pointer", background: HONEY, color: INK, fontWeight: 700, fontSize: 15.5, fontFamily: "'Inter',sans-serif" }}>Apri la posta</button>
+        {mailMsg && <div role="status" style={{ fontSize: 13, color: HONEY2, fontWeight: 600, lineHeight: 1.45, marginTop: 10 }}>{mailMsg}</div>}
+        <button onClick={enterAfterConfirm} disabled={busy} style={{ width: "100%", marginTop: 10, padding: 14, minHeight: 48, borderRadius: 14, border: `1.5px solid ${HONEY}`, cursor: "pointer", background: "transparent", color: HONEY2, fontWeight: 700, fontSize: 14.5, fontFamily: "'Inter',sans-serif" }}>{busy ? "Attendere…" : "Ho confermato: entra"}</button>
+        <div style={{ fontSize: 12.5, color: TXT2, lineHeight: 1.5, marginTop: 16 }}>Non la trovi? Guarda nello spam o nella posta indesiderata.</div>
+        <div style={{ display: "flex", justifyContent: "center", gap: 18, marginTop: 10, flexWrap: "wrap" }}>
+          <button onClick={resendMail} style={{ background: "none", border: "none", minHeight: 44, color: TXT, fontWeight: 600, fontSize: 13, textDecoration: "underline", cursor: "pointer", fontFamily: "'Inter',sans-serif" }}>{resent === "ok" ? "Email rimandata ✓" : resent === "wait" ? "Invio…" : "Rimanda l'email"}</button>
+          <button onClick={() => { setView("email"); setMode("login"); setMailMsg(null); }} style={{ background: "none", border: "none", minHeight: 44, color: TXT2, fontWeight: 600, fontSize: 13, textDecoration: "underline", cursor: "pointer", fontFamily: "'Inter',sans-serif" }}>Torna all'accesso</button>
+        </div>
+      </div>
+    </div>
+  );
   if (view === "recover") return (
     <div style={{ height: "100%", width: "100%", background: `linear-gradient(160deg, ${BODY}, #B8E0F7)`, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", overflow: "auto", position: "relative", padding: "20px 0" }}>
       <button onClick={() => { setView("email"); setMode("login"); setRecoverSent(false); }} style={{ position: "absolute", top: 20, left: 20, background: CARD, border: `1.5px solid ${LINE}`, borderRadius: 12, width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><NavIcon name="back" size={23} color={TXT} /></button>
@@ -1561,7 +1615,7 @@ function EditEventModal({ ev, onSave, onDelete, onClose, geo, onGeocode }) {
         {isSocial && <>
           <div style={L}>Link di info (facoltativo)</div>
           <input inputMode="url" value={link} onChange={e => setLink(e.target.value)} placeholder="https://…" style={F} />
-          <div style={L}>Contatto dell'organizzatore</div>
+          <div style={L}>Contatto di chi propone l'evento</div>
           <input value={contact} onChange={e => setContact(e.target.value)} placeholder="Telefono, WhatsApp o email" style={F} />
         </>}
         <div style={{ display: "flex", gap: 10, marginTop: 4 }}>
@@ -1582,6 +1636,14 @@ function PhotoViewer({ src: src0, caption: caption0, onClose, items, index = 0 }
   const [cur, setCur] = useState(Math.min(index, list.length - 1));
   const reelRef = useRef(null); const rafRef = useRef(0);
   useEffect(() => { const el = reelRef.current; if (el && el.clientHeight) el.scrollTop = el.clientHeight * cur; }, []);
+  // 15.10: misure in pixel dell'area della foto, così il tasto di chiusura sta esattamente sull'angolo della foto
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const m = () => { const el = reelRef.current; if (el) setBox({ w: Math.max(0, el.clientWidth - 16), h: el.clientHeight }); };
+    m(); window.addEventListener("resize", m); const t = setTimeout(m, 300);
+    return () => { window.removeEventListener("resize", m); clearTimeout(t); };
+  }, []);
+  const fit = { maxWidth: box.w || "100%", maxHeight: box.h || "100%", objectFit: "contain", borderRadius: 10, display: "block" };
   const onReelScroll = () => { if (rafRef.current) return; rafRef.current = requestAnimationFrame(() => { rafRef.current = 0; const el = reelRef.current; if (!el || !el.clientHeight) return; const i = Math.round(el.scrollTop / el.clientHeight); setCur(c => c === i ? c : i); }); };
   const src = list[cur]?.src || src0, caption = list[cur]?.caption ?? caption0;
   const save = async () => {
@@ -1602,15 +1664,18 @@ function PhotoViewer({ src: src0, caption: caption0, onClose, items, index = 0 }
   };
   return (
     <div ref={dlg} onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 300, background: "rgba(8,14,24,.94)", display: "flex", flexDirection: "column" }}>
-      <div style={{ display: "flex", justifyContent: "flex-end", padding: "14px 16px" }}>
-        <button onClick={onClose} style={{ background: "rgba(255,255,255,.12)", border: "none", width: 44, height: 44, borderRadius: "50%", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><NavIcon name="close" size={20} color="#fff" sw={2} /></button>
-      </div>
+      <div style={{ height: "calc(10px + var(--bw-sat, env(safe-area-inset-top, 0px)))", flexShrink: 0 }} />
       <div ref={reelRef} onScroll={onReelScroll} className="scr bw-reel" style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
         {list.map((it, i) => (
           <div key={it.id || i} style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 8px", contain: "strict" }}>
-            {Math.abs(i - cur) <= 1 && (it.video && i === cur
-              ? <video src={it.video} poster={it.src} muted loop playsInline autoPlay preload="auto" disablePictureInPicture onClick={e => e.stopPropagation()} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 10 }} />   // 14.80: il cielo in movimento si rivede qui
-              : <img src={it.src} alt="" decoding="async" onClick={e => e.stopPropagation()} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: 10 }} />)}
+            {Math.abs(i - cur) <= 1 && (
+              <div onClick={e => e.stopPropagation()} style={{ position: "relative", display: "inline-block", lineHeight: 0 }}>
+                {it.video && i === cur
+                  ? <video src={it.video} poster={it.src} muted loop playsInline autoPlay preload="auto" disablePictureInPicture style={fit} />   // 14.80: il cielo in movimento si rivede qui
+                  : <img src={it.src} alt="" decoding="async" style={fit} />}
+                {/* 15.10: il tasto di chiusura sta sulla foto, in alto a destra */}
+                <button onClick={onClose} aria-label="Chiudi la foto" title="Chiudi" style={{ position: "absolute", top: 8, right: 8, background: "rgba(8,14,24,.62)", border: "1px solid rgba(255,255,255,.35)", width: 44, height: 44, borderRadius: "50%", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}><NavIcon name="close" size={20} color="#fff" sw={2.4} /></button>
+              </div>)}
           </div>
         ))}
       </div>
@@ -3915,7 +3980,7 @@ function SocialEventCard({ e, onOpen, focused, canEdit, onEdit }) {
         {e.link && <a href={/^https?:/i.test(e.link) ? e.link : "https://" + e.link} target="_blank" rel="noopener" style={{ flex: 1, padding: "9px 10px", borderRadius: 10, border: `1.5px solid ${LINE}`, background: CARD, color: TXT, fontWeight: 700, fontSize: 12.5, textAlign: "center", textDecoration: "none", fontFamily: "'Inter',sans-serif" }}>🔗 Info</a>}
         {e.contact && <a href={/@/.test(e.contact) ? "mailto:" + e.contact : "tel:" + e.contact.replace(/\s+/g, "")} style={{ flex: 1, padding: "9px 10px", borderRadius: 10, border: `1.5px solid ${LINE}`, background: CARD, color: TXT, fontWeight: 700, fontSize: 12.5, textAlign: "center", textDecoration: "none", fontFamily: "'Inter',sans-serif" }}>📞 Contatto</a>}
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, paddingTop: 10, borderTop: `1px solid ${LINE}`, fontSize: 12.5, color: TXT2 }}><UserAvatar src={e.ava} size={26} /><span style={{ flex: 1, minWidth: 0 }}>Organizzato da <b style={{ color: TXT }}>{e.user}</b></span><ShareBtn e={e} /></div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, paddingTop: 10, borderTop: `1px solid ${LINE}`, fontSize: 12.5, color: TXT2 }}><UserAvatar src={e.ava} size={26} /><span style={{ flex: 1, minWidth: 0 }}>Proposto da <b style={{ color: TXT }}>{e.user}</b></span><ShareBtn e={e} /></div>
     </div>
   );
 }
@@ -4117,7 +4182,7 @@ function AddEventModal({ onAdd, onClose, user, geo, locName, onGeocode, initialK
                 <div style={{ fontSize: 12, color: TXT2, marginTop: 5, lineHeight: 1.4 }}>{cat === "🛎️ Servizi / Noleggio" ? "Noleggi e servizi: indica fino a quando vale l'offerta. Al massimo una settimana dall'inizio, poi si può ripubblicare." : "Un evento social resta visibile al massimo una settimana dall'inizio."}</div></div>
               <div>{addressBlock}</div>
               <div><div style={labelStyle}>Link di info (facoltativo)</div><input placeholder="https://…" inputMode="url" value={link} onChange={e => setLink(e.target.value)} style={inputStyle} /></div>
-              <div><div style={labelStyle}>Contatto dell'organizzatore</div><input placeholder="Telefono, WhatsApp o email" value={contact} onChange={e => setContact(e.target.value)} style={inputStyle} /></div>
+              <div><div style={labelStyle}>Contatto di chi propone l'evento</div><input placeholder="Telefono, WhatsApp o email" value={contact} onChange={e => setContact(e.target.value)} style={inputStyle} /></div>
             </>
           )}
           <input ref={shotRef} type="file" accept="image/*" {...(kind === "meteo" ? { capture: "environment" } : {})} onChange={onShot} style={{ display: "none" }} />
@@ -4743,10 +4808,16 @@ function Frame({ children }) {
     const root = document.documentElement; root.classList.add("bw-android");
     const readBot = () => { let v = 0; try { v = parseFloat(getComputedStyle(root).getPropertyValue("--safe-area-inset-bottom")) || 0; } catch (_) {} setBot(v > 0 && v < 120 ? Math.round(v) : 0); };
     readBot();
+    // 15.10: nell'app Android installata i tre tasti di sistema restano nascosti (tornano con uno striscio dal basso, poi si rinascondono da soli)
+    let lastHide = 0;
+    const hideBars = () => { try { if (document.visibilityState !== "visible" || Date.now() - lastHide < 2500) return; lastHide = Date.now(); window.Capacitor.nativePromise("SystemBars", "hide", { bar: "NavigationBar" }).catch(() => {}); } catch (_) {} };
+    hideBars();
+    const ivHide = setInterval(() => { let v = 0; try { v = parseFloat(getComputedStyle(root).getPropertyValue("--safe-area-inset-bottom")) || 0; } catch (_) {} if (v > 0) hideBars(); }, 4000);
+    document.addEventListener("visibilitychange", hideBars);
     let mo = null; try { mo = new MutationObserver(readBot); mo.observe(root, { attributes: true, attributeFilter: ["style"] }); } catch (_) {}
     const iv = setInterval(readBot, 3000);
     window.addEventListener("resize", readBot);
-    return () => { if (mo) mo.disconnect(); clearInterval(iv); window.removeEventListener("resize", readBot); root.classList.remove("bw-android"); };
+    return () => { if (mo) mo.disconnect(); clearInterval(iv); clearInterval(ivHide); document.removeEventListener("visibilitychange", hideBars); window.removeEventListener("resize", readBot); root.classList.remove("bw-android"); };
   }, []);
   const H = Math.max(200, vp.h - bot);
   const DESIGN_W = 390;            // larghezza di riferimento (telefono base)
@@ -5882,8 +5953,10 @@ function AppInner() {
     setAlerts(al => al.filter(n => n.id !== a.id));
     if (sb?.isConfigured) sb.deleteNotification(a.id).catch(() => {});
   };
+  const [alertPop, setAlertPop] = useState(null);   // 15.10: messaggio dell'alveare o allerta letti per intero, in un riquadro
   const openAlertChat = a => {
     markAlertRead(a);
+    if (a.type === "broadcast" || a.type === "alert") { setAlertPop(a); return; }
     if (a.type === "alert" && (String(a.alert_key || "").startsWith("off|") || /^Allerta ufficiale/.test(a.text || ""))) { setOverlay(null); setTab("beecast"); return; }   // 15.06: le allerte ufficiali si leggono in BeeCast
     if (a.type === "alert") { setOverlay(null); setTab("eventi"); return; }   // le allerte vivono negli Eventi
     if (a.type === "nudge") { setOverlay("post"); return; }
@@ -6581,6 +6654,29 @@ function AppInner() {
             <button onClick={e => { e.stopPropagation(); removeAlert(a); }} title="Elimina avviso" style={{ background: "none", border: "none", cursor: "pointer", padding: 4, display: "flex", flexShrink: 0 }}><NavIcon name="close" size={15} color={TXT2} sw={2} /></button>
           </div>
         ))}
+      {alertPop && (() => {
+        const a = alertPop; const off = a.type === "alert" && (String(a.alert_key || "").startsWith("off|") || /^Allerta ufficiale/.test(a.text || ""));
+        const go = () => { setAlertPop(null); setOverlay(null); setTab(off ? "beecast" : "eventi"); };
+        return (
+          <div role="dialog" aria-modal="true" aria-label={a.type === "broadcast" ? "Messaggio dall'alveare" : "Allerta"} onClick={() => setAlertPop(null)} style={{ position: "fixed", inset: 0, zIndex: 320, background: "rgba(5,10,30,.72)", display: "flex", alignItems: "center", justifyContent: "center", padding: 22 }}>
+            <div onClick={e => e.stopPropagation()} className="fade-up" style={{ position: "relative", width: "100%", maxWidth: 420, maxHeight: "78%", display: "flex", flexDirection: "column", background: CARD, border: `1px solid ${LINE}`, borderRadius: 22, padding: "22px 20px 18px", boxShadow: "0 24px 60px rgba(0,0,0,.5)" }}>
+              <button onClick={() => setAlertPop(null)} aria-label="Chiudi" title="Chiudi" style={{ position: "absolute", top: 8, right: 8, width: 44, height: 44, background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><NavIcon name="close" size={20} color={TXT2} sw={2.2} /></button>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, paddingRight: 36 }}>
+                <span style={{ width: 46, height: 46, borderRadius: "50%", background: "#F0B92933", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>{a.type === "broadcast" ? "📣" : "⛈️"}</span>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: 17, color: TXT }}>{a.type === "broadcast" ? "Messaggio dall'alveare" : off ? "Allerta ufficiale" : "Allerta BeeCast"}</div>
+                  <div style={{ fontSize: 12, color: TXT2, marginTop: 2 }}>{new Date(a.created_at).toLocaleString(LOCALE(), { day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit" })}</div>
+                </div>
+              </div>
+              <div data-notr="1" className="scr" style={{ marginTop: 16, fontSize: 15.5, lineHeight: 1.55, color: TXT, overflowY: "auto", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{off ? String(a.text || "").replace(/^Allerta ufficiale:\s*/, "") : (a.text || (a.type === "broadcast" ? "C'è una novità dall'alveare." : "Maltempo vicino a te."))}</div>
+              <div style={{ display: "flex", gap: 10, marginTop: 18 }}>
+                {a.type === "alert" && <button onClick={go} style={{ flex: 1, minHeight: 46, borderRadius: 14, border: `1px solid ${LINE}`, background: NIGHT3, color: TXT, fontWeight: 700, fontSize: 14, cursor: "pointer", fontFamily: "'Inter',sans-serif" }}>{off ? "Apri BeeCast" : "Apri Eventi"}</button>}
+                <button onClick={() => setAlertPop(null)} style={{ flex: 1, minHeight: 46, borderRadius: 14, border: "none", background: HONEY, color: INK, fontWeight: 700, fontSize: 14, cursor: "pointer", fontFamily: "'Inter',sans-serif" }}>Ho letto</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
   if (overlay === "notif") return wrap(<NotifSettingsView settings={notif} onChange={saveNotif} onClose={() => setOverlay("profile")} pushState={pushState} pushErr={pushErr} pushInfo={pushInfo} onEnablePush={enablePush} onGeoGranted={c => { setGeo(c); setGeoReal(true); }}
