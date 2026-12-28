@@ -6,7 +6,7 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "15.11";
+const APP_VERSION = "15.12";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 // 15.09: l'app Android (guscio Capacitor): lì lo schermo passa sotto i tasti di sistema
@@ -3724,6 +3724,8 @@ function ProfileView({ onOpenInbox, dmUnread = 0, onDeleteAccount, onGender, use
           </div>
         )}
         {/* AZIONI */}
+        {/* 15.12: «Chat private» in evidenza, sopra «Tutti i cieli» e «Impostazioni» */}
+        {onOpenInbox && <button onClick={onOpenInbox} aria-label={dmUnread > 0 ? `Chat private: ${dmUnread} messaggi da leggere` : "Apri le chat private"} style={{ position: "relative", width: "calc(100% - 32px)", minHeight: 50, margin: "12px 16px 0", borderRadius: 14, border: "none", background: HONEY, color: INK, fontFamily: "'Inter',sans-serif", fontWeight: 700, fontSize: 15, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 9, boxShadow: `0 8px 22px ${HONEY}44` }}><NavIcon name="commentFill" size={19} color={INK} />Chat private{dmUnread > 0 && <span style={{ minWidth: 22, height: 22, padding: "0 6px", boxSizing: "border-box", borderRadius: 11, background: "#E5484D", color: "#fff", fontSize: 12, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center", border: `2px solid ${HONEY}` }}>{dmUnread > 99 ? "99+" : dmUnread}</span>}</button>}
         <div style={{ display: "flex", gap: 8, margin: "10px 16px 0" }}>
           {onArchive && <button onClick={onArchive} aria-label="Apri tutti i tuoi cieli, mese per mese" style={{ flex: 1, height: 44, borderRadius: 14, border: "none", background: ELEC, color: "#fff", fontFamily: "'Inter',sans-serif", fontWeight: 700, fontSize: 13.5, cursor: "pointer" }}>Tutti i cieli</button>}
           <button onClick={onOpenNotif} style={{ flex: 1, height: 44, borderRadius: 14, border: `1px solid ${LINE}`, background: NIGHT3, color: TXT, fontFamily: "'Inter',sans-serif", fontWeight: 700, fontSize: 13.5, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><NavIcon name="gear" size={16} color={TXT} sw={2} />Impostazioni</button>
@@ -3751,7 +3753,6 @@ function ProfileView({ onOpenInbox, dmUnread = 0, onDeleteAccount, onGender, use
               </div>}
           {/* IMPOSTAZIONI */}
           <div style={{ background: NIGHT2, border: `1px solid ${LINE}`, borderRadius: 18, overflow: "hidden" }}>
-            {onOpenInbox && <ProfileRow icon={<span style={{ position: "relative", display: "flex" }}><NavIcon name="comment" size={20} color={HONEY2} sw={1.9} />{dmUnread > 0 && <span style={{ position: "absolute", top: -5, right: -6, width: 11, height: 11, borderRadius: "50%", background: "#E5484D", border: `2px solid ${NIGHT}` }} />}</span>} honey title="Chat private" sub={dmUnread > 0 ? (dmUnread === 1 ? "1 messaggio da leggere" : `${dmUnread} messaggi da leggere`) : "Le api che ti hanno scritto e a cui hai scritto"} onClick={onOpenInbox} />}
             <ProfileRow icon="bell" title="Configurazione" sub={notif?.enabled ? `Avvisi attivi · entro ${notif.radiusKm} km` : "Avvisi disattivati"} onClick={onOpenNotif} />
             <ProfileRow icon="globe" title="Lingua" sub={(getLangChoice() ? ({ it: "Italiano", en: "English" }[getLangChoice()]) : "Automatica") + " · " + (getLang() === "it" ? "Italiano" : "English")} control={<select value={getLangChoice()} onChange={e => { setLangChoice(e.target.value); setTimeout(() => window.location.reload(), 150); }} aria-label="Lingua" style={{ background: NIGHT3, color: TXT, border: `1px solid ${LINE}`, borderRadius: 10, padding: "6px 8px", fontFamily: "'Inter',sans-serif", fontSize: 13 }}><option value="">Automatica</option><option value="it">Italiano</option><option value="en">English</option></select>} />
             {onGender && <ProfileRow icon="bee" title="Chi sei" sub={({ f: "Donna", m: "Uomo", x: "Altro" }[user.gender] || "Non indicato") + " · facoltativo, serve solo alle statistiche dell'alveare, mai mostrato"} control={<select value={user.gender || ""} onChange={e => onGender(e.target.value || null)} aria-label="Chi sei" style={{ background: NIGHT3, color: TXT, border: `1px solid ${LINE}`, borderRadius: 10, padding: "6px 8px", fontFamily: "'Inter',sans-serif", fontSize: 13 }}><option value="">—</option><option value="f">Donna</option><option value="m">Uomo</option><option value="x">Altro</option></select>} />}
