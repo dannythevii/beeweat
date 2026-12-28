@@ -549,6 +549,24 @@ export async function getDirectMessages(otherId) {
     .order("created_at", { ascending: true });
   if (error) throw error; return data || [];
 }
+// 15.11: l'elenco delle chat private, come su WhatsApp: per ogni ape l'ultimo messaggio e quanti aspettano di essere letti
+export async function getDirectInbox() {
+  const { data: { user } } = await authUser();
+  if (!user) return [];
+  const { data, error } = await supabase.from("messages").select("id,from_user_id,to_user_id,text,created_at,read_at")
+    .eq("scope", "direct").or(`from_user_id.eq.${user.id},to_user_id.eq.${user.id}`)
+    .order("created_at", { ascending: false }).limit(600);
+  if (error) throw error;
+  const by = new Map();
+  for (const m of data || []) {
+    const other = m.from_user_id === user.id ? m.to_user_id : m.from_user_id;
+    if (!other) continue;
+    let c = by.get(other);
+    if (!c) { c = { id: other, text: m.text || "", at: m.created_at, mine: m.from_user_id === user.id, unread: 0 }; by.set(other, c); }
+    if (m.to_user_id === user.id && !m.read_at) c.unread++;
+  }
+  return [...by.values()];
+}
 export async function sendDirectMessage(toId, text) {
   const { data: { user } } = await authUser();
   if (!user) throw new Error("Utente non autenticato");

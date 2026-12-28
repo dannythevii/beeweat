@@ -6,7 +6,7 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "15.10";
+const APP_VERSION = "15.11";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 // 15.09: l'app Android (guscio Capacitor): lì lo schermo passa sotto i tasti di sistema
@@ -3629,7 +3629,35 @@ const ProfileTile = ({ p, big, list, onOpenPhoto }) => {
     );
   };
 
-function ProfileView({ onDeleteAccount, onGender, user, posts, onLogout, onBack, onAvatar, onOpenNotif, notif, onDelete, onEdit, followingList, followersList, onFollow, following, onOpenPhoto, onRename, onRenameCity, isAdmin, onBroadcast, onToggleReceipts, postsCount, onArchive, onlineCount, geoPrecise, onToggleGeo, km, setKm }) {
+// 15.11: «Chat private» — l'elenco delle api con cui ci si è scritti, la più recente in alto
+function InboxView({ rows, loading, unreadBy, onOpen, onBack }) {
+  const when = at => { const d = new Date(at); if (isNaN(d)) return ""; const now = new Date(); const same = d.toDateString() === now.toDateString(); return same ? d.toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString(LOCALE(), { day: "2-digit", month: "2-digit" }); };
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", background: BODY }}>
+      <Header title="Chat private" left={<button onClick={onBack} aria-label="Torna indietro" title="Indietro" style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", width: 44, height: 44, margin: "-9px", padding: 0 }}><NavIcon name="back" size={26} color="#fff" sw={2.2} /></button>} />
+      <div className="scr" style={{ flex: 1, minHeight: 0, overflowY: "auto", paddingBottom: "calc(16px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))" }}>
+        {rows.length === 0
+          ? <div style={{ padding: "44px 26px", textAlign: "center", color: TXT2, fontSize: 14, lineHeight: 1.55 }}>{loading ? "Carico le chat…" : <>Nessuna chat privata per ora.<br />Per scrivere a un'ape apri il suo profilo e tocca «Scrivi».</>}</div>
+          : rows.map(r => { const n = unreadBy[r.id] || 0; return (
+            <button key={r.id} onClick={() => onOpen(r)} aria-label={n > 0 ? `Chat con ${r.name}: ${n} da leggere` : `Chat con ${r.name}`} style={{ width: "100%", display: "flex", alignItems: "center", gap: 13, padding: "12px 16px", minHeight: 70, background: n > 0 ? HBLUE + "0C" : "transparent", border: "none", borderBottom: `1px solid ${LINE}`, cursor: "pointer", textAlign: "left", fontFamily: "'Inter',sans-serif" }}>
+              <UserAvatar src={r.ava} size={50} />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                  <b data-notr="1" style={{ flex: 1, minWidth: 0, fontSize: 15.5, color: TXT, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</b>
+                  <span style={{ fontSize: 12, color: n > 0 ? HONEY2 : TXT2, fontWeight: n > 0 ? 700 : 500, flexShrink: 0 }}>{when(r.at)}</span>
+                </span>
+                <span style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 3 }}>
+                  <span data-notr="1" style={{ flex: 1, minWidth: 0, fontSize: 13.5, color: n > 0 ? TXT : TXT2, fontWeight: n > 0 ? 600 : 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.mine ? "Tu: " : ""}{r.text}</span>
+                  {n > 0 && <span style={{ minWidth: 22, height: 22, padding: "0 6px", boxSizing: "border-box", borderRadius: 11, background: "#E5484D", color: "#fff", fontSize: 12, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{n > 99 ? "99+" : n}</span>}
+                </span>
+              </span>
+            </button>); })}
+      </div>
+    </div>
+  );
+}
+
+function ProfileView({ onOpenInbox, dmUnread = 0, onDeleteAccount, onGender, user, posts, onLogout, onBack, onAvatar, onOpenNotif, notif, onDelete, onEdit, followingList, followersList, onFollow, following, onOpenPhoto, onRename, onRenameCity, isAdmin, onBroadcast, onToggleReceipts, postsCount, onArchive, onlineCount, geoPrecise, onToggleGeo, km, setKm }) {
   // 14.37: tavola 4 — copertina con l'ultimo cielo, grado, statistiche, Raggio, griglia
   const [followTab, setFollowTab] = useState(null);
   const mine = posts.filter(p => p.mine).slice().sort((a, b) => new Date(b.ts) - new Date(a.ts));
@@ -3723,6 +3751,7 @@ function ProfileView({ onDeleteAccount, onGender, user, posts, onLogout, onBack,
               </div>}
           {/* IMPOSTAZIONI */}
           <div style={{ background: NIGHT2, border: `1px solid ${LINE}`, borderRadius: 18, overflow: "hidden" }}>
+            {onOpenInbox && <ProfileRow icon={<span style={{ position: "relative", display: "flex" }}><NavIcon name="comment" size={20} color={HONEY2} sw={1.9} />{dmUnread > 0 && <span style={{ position: "absolute", top: -5, right: -6, width: 11, height: 11, borderRadius: "50%", background: "#E5484D", border: `2px solid ${NIGHT}` }} />}</span>} honey title="Chat private" sub={dmUnread > 0 ? (dmUnread === 1 ? "1 messaggio da leggere" : `${dmUnread} messaggi da leggere`) : "Le api che ti hanno scritto e a cui hai scritto"} onClick={onOpenInbox} />}
             <ProfileRow icon="bell" title="Configurazione" sub={notif?.enabled ? `Avvisi attivi · entro ${notif.radiusKm} km` : "Avvisi disattivati"} onClick={onOpenNotif} />
             <ProfileRow icon="globe" title="Lingua" sub={(getLangChoice() ? ({ it: "Italiano", en: "English" }[getLangChoice()]) : "Automatica") + " · " + (getLang() === "it" ? "Italiano" : "English")} control={<select value={getLangChoice()} onChange={e => { setLangChoice(e.target.value); setTimeout(() => window.location.reload(), 150); }} aria-label="Lingua" style={{ background: NIGHT3, color: TXT, border: `1px solid ${LINE}`, borderRadius: 10, padding: "6px 8px", fontFamily: "'Inter',sans-serif", fontSize: 13 }}><option value="">Automatica</option><option value="it">Italiano</option><option value="en">English</option></select>} />
             {onGender && <ProfileRow icon="bee" title="Chi sei" sub={({ f: "Donna", m: "Uomo", x: "Altro" }[user.gender] || "Non indicato") + " · facoltativo, serve solo alle statistiche dell'alveare, mai mostrato"} control={<select value={user.gender || ""} onChange={e => onGender(e.target.value || null)} aria-label="Chi sei" style={{ background: NIGHT3, color: TXT, border: `1px solid ${LINE}`, borderRadius: 10, padding: "6px 8px", fontFamily: "'Inter',sans-serif", fontSize: 13 }}><option value="">—</option><option value="f">Donna</option><option value="m">Uomo</option><option value="x">Altro</option></select>} />}
@@ -6027,11 +6056,28 @@ function AppInner() {
     setThreads(th => ({ ...th, [cid]: [] }));
     if (sb?.isConfigured && typeof cid === "string" && cid.includes("-")) sb.clearDirectChat(cid).catch(e => console.warn("svuota chat:", e?.message || e));
   };
-  const openDirectChat = c => {
+  // 15.11: chat private — da leggere (dagli avvisi «ti ha scritto») ed elenco delle conversazioni
+  const dmUnreadBy = useMemo(() => { const o = {}; for (const n of alerts) if (n.type === "direct" && !n.read && n.from_user_id && !blocked.has(n.from_user_id)) o[n.from_user_id] = (o[n.from_user_id] || 0) + 1; return o; }, [alerts, blocked]);
+  const dmUnread = Object.values(dmUnreadBy).reduce((a, b) => a + b, 0);
+  const [inbox, setInbox] = useState(null);   // null = non ancora caricato
+  const inboxOpen = overlay === "inbox";
+  useEffect(() => {
+    if (!inboxOpen || !sb?.isConfigured || !sb.getDirectInbox) return;
+    let alive = true;
+    const load = () => sb.getDirectInbox().then(r => { if (alive) setInbox(r); }).catch(() => { if (alive) setInbox(x => x || []); });
+    load(); const iv = setInterval(load, 30000);
+    return () => { alive = false; clearInterval(iv); };
+  }, [inboxOpen, sb, alerts.length]);
+  const inboxRows = useMemo(() => {
+    const rows = (inbox || []).filter(r => !blocked.has(r.id)).map(r => { const c = contacts.find(x => x.id === r.id); return { ...r, name: c?.name || "Un'ape", ava: c?.ava || null }; });
+    for (const uid of Object.keys(dmUnreadBy)) if (!rows.some(r => r.id === uid)) { const c = contacts.find(x => x.id === uid); const n = alerts.find(a => a.type === "direct" && a.from_user_id === uid); rows.push({ id: uid, name: c?.name || "Un'ape", ava: c?.ava || null, text: n?.text || "", at: n?.created_at || new Date().toISOString(), mine: false, unread: 0 }); }
+    return rows.sort((a, b) => new Date(b.at) - new Date(a.at));
+  }, [inbox, contacts, dmUnreadBy, alerts, blocked]);
+  const openDirectChat = (c, back) => {
     if (c?.me) { setOverlay("profile"); return; }
     if (c?.id && blocked.has(c.id)) { alert(`Hai bloccato ${c.name || "questa ape"}: per scriverle, sbloccala prima dal suo profilo.`); return; }   // 14.81
     const real = sb?.isConfigured && typeof c.id === "string" && c.id.includes("-");
-    setOverlay({ chat: c });
+    setOverlay(typeof back === "string" ? { chat: c, back } : { chat: c });
     if (!real) return;
     setAlerts(a => a.map(n => n.type === "direct" && n.from_user_id === c.id ? { ...n, read: true } : n));
     sb.markDirectNotifsRead(c.id).catch(() => {});
@@ -6585,7 +6631,8 @@ function AppInner() {
     return { photo: { src: p.img, caption: p.caption, items, index }, back: o };
   });
   if (overlay === "archive") return wrap(<ArchiveView posts={archive.posts} loading={archive.loading} who={archive.who} onBack={() => setOverlay(archive.back || "profile")} onStar={onStar} onChat={openChatFromPost} onOpenUser={openUser} onOpenPhoto={openPhoto} onView={onView} />);
-  if (overlay === "profile") return wrap(<ProfileView km={km} setKm={setKm} user={user} posts={withAward(allPosts)} postsCount={myPostCount} onlineCount={onlineCount} geoPrecise={true} onToggleGeo={null} onArchive={sb?.isConfigured && sb.getArchivedPosts ? openArchive : undefined} onDeleteAccount={sb?.isConfigured ? () => setDelAsk(true) : undefined} onLogout={() => { if (sb?.isConfigured) sb.logout().catch(() => {}); try { localStorage.removeItem("bw_profile"); localStorage.removeItem("bw_cfg_uid"); } catch (_) {} cfgRef.current = { uid: null, app: null, ready: false }; setUser(null); setTab("feed"); setOverlay(null); }} onBack={() => setOverlay(null)} onAvatar={saveAvatar} onOpenNotif={() => setOverlay("notif")} notif={notif} onDelete={deletePost} onEdit={p => setEditTarget(p)} onOpenPhoto={openPhoto}
+  if (overlay === "inbox") return wrap(<InboxView rows={inboxRows} loading={inbox === null} unreadBy={dmUnreadBy} onBack={() => setOverlay("profile")} onOpen={r => openDirectChat({ id: r.id, name: r.name, ava: r.ava }, "inbox")} />);
+  if (overlay === "profile") return wrap(<ProfileView onOpenInbox={sb?.isConfigured ? () => setOverlay("inbox") : undefined} dmUnread={dmUnread} km={km} setKm={setKm} user={user} posts={withAward(allPosts)} postsCount={myPostCount} onlineCount={onlineCount} geoPrecise={true} onToggleGeo={null} onArchive={sb?.isConfigured && sb.getArchivedPosts ? openArchive : undefined} onDeleteAccount={sb?.isConfigured ? () => setDelAsk(true) : undefined} onLogout={() => { if (sb?.isConfigured) sb.logout().catch(() => {}); try { localStorage.removeItem("bw_profile"); localStorage.removeItem("bw_cfg_uid"); } catch (_) {} cfgRef.current = { uid: null, app: null, ready: false }; setUser(null); setTab("feed"); setOverlay(null); }} onBack={() => setOverlay(null)} onAvatar={saveAvatar} onOpenNotif={() => setOverlay("notif")} notif={notif} onDelete={deletePost} onEdit={p => setEditTarget(p)} onOpenPhoto={openPhoto}
     onRename={async () => {
       const r = await ask({ title: "Il tuo nome", text: "È il nome che le altre api vedono sui tuoi cieli.", confirmLabel: "Salva", fields: [{ k: "name", label: "Nome su Beeweat", value: user.name, min: 2, minMsg: "Il nome è troppo corto." }] });   // 14.85
       if (!r) return;
@@ -6790,7 +6837,7 @@ function AppInner() {
 
   return (
     <Frame>
-      <Header overlay={tab === "feed"} title={titles[tab]} left={<button onClick={() => setOverlay("profile")} aria-label="Apri il tuo profilo" title="Profilo" style={{ padding: 0, width: 44, height: 44, borderRadius: "50%", background: MIST, border: `1.5px solid ${LINE}`, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}><UserAvatar src={user.avatar} size={41} ring={false} /></button>} right={rightBtn} />
+      <Header overlay={tab === "feed"} title={titles[tab]} left={<span style={{ position: "relative", display: "flex" }}><button onClick={() => setOverlay("profile")} aria-label={dmUnread > 0 ? `Apri il tuo profilo (${dmUnread} messaggi privati da leggere)` : "Apri il tuo profilo"} title="Profilo" style={{ padding: 0, width: 44, height: 44, borderRadius: "50%", background: MIST, border: `1.5px solid ${LINE}`, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}><UserAvatar src={user.avatar} size={41} ring={false} /></button>{dmUnread > 0 && <span aria-hidden="true" style={{ position: "absolute", top: -1, right: -1, width: 14, height: 14, borderRadius: "50%", background: "#E5484D", border: `2px solid ${NIGHT}`, pointerEvents: "none" }} />}</span>} right={rightBtn} />
       {notifToast && (
         <div onClick={() => { const k = notifToast; setNotifToast(null); routeNotifTap(k.kind, k.from); }} style={{ position: "fixed", top: "calc(12px + var(--bw-sat, env(safe-area-inset-top, 0px)))", left: 12, right: 12, margin: "0 auto", zIndex: 400, background: "#1E2B3D", color: "#fff", borderRadius: 14, padding: "10px 16px", boxShadow: "0 8px 26px rgba(0,0,0,.38)", display: "flex", gap: 10, alignItems: "center", maxWidth: 380, width: "fit-content", cursor: "pointer" }} className="fade-up">
           <span style={{ fontSize: 18, flexShrink: 0, display: "flex" }}>{notifToast.kind === "thanks" ? <span style={{ width: 24, height: 24, borderRadius: "50%", background: HONEY, display: "flex", alignItems: "center", justifyContent: "center" }}><NavIcon name="check" size={14} color={INK} sw={3} /></span> : notifToast.kind === "alert" ? "⛈️" : notifToast.kind === "official" ? "⚠️" : notifToast.kind === "broadcast" ? "📣" : notifToast.kind === "followPost" ? "📸" : notifToast.kind === "follow" ? "🐝" : "💬"}</span>
