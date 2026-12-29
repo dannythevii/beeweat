@@ -6,7 +6,7 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "15.12";
+const APP_VERSION = "15.13";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 // 15.09: l'app Android (guscio Capacitor): lì lo schermo passa sotto i tasti di sistema
@@ -274,6 +274,8 @@ const haversine = (a, b) => {
   return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
 };
 // 14.83: un evento è vivo finché non è passata la sua scadenza; una scadenza scritta come sola data vale fino alla fine di quel giorno (ora locale)
+// 15.13: la data dell'evento (non quella di pubblicazione); chi non ne ha una resta in coda, nell'ordine di prima
+const evWhen = e => { const t = e && e.startsAt ? new Date(e.startsAt).getTime() : NaN; return isNaN(t) ? 8.64e15 : t; };
 const eventAlive = e => { if (!e || !e.ends) return true; const end = /^\d{4}-\d{2}-\d{2}$/.test(e.ends) ? new Date(e.ends + "T23:59:59") : new Date(e.ends); return isNaN(end) ? true : end.getTime() >= Date.now(); };
 // 14.85: i seguiti sono {uid, name}: si confronta per id quando c'è, per nome solo come ripiego (dati senza id)
 const isFol = (list, who) => { if (!list || !who) return false; const uid = who.uid || who.id || null, name = who.user || who.name || null; return list.some(f => (uid && f.uid === uid) || (!uid && name && f.name === name) || (!f.uid && name && f.name === name)); };
@@ -2685,7 +2687,8 @@ function EventiScreen({ events, km, setKm, onOpenRadar, onOpen, userName, myUid,
   const alive = events.filter(eventAlive);   // 14.83: stessa regola del Radar
   const visible = alive.filter(e =>
     (inf || e.dist <= km) &&
-    ((view === "social") === ((e.kind || "meteo") === "social")));
+    ((view === "social") === ((e.kind || "meteo") === "social")))
+    .slice().sort((a, b) => evWhen(a) - evWhen(b) || new Date(b.ts || 0) - new Date(a.ts || 0));   // 15.13: per data dell'evento, il più vicino in alto
   const avaOf = name => (PEOPLE.find(p => p.name === name) || {}).ava || null;
   return (
     <div className="scr" style={{ flex: 1, overflowY: "auto", background: BODY, padding: "14px 14px" }}>
@@ -3630,15 +3633,29 @@ const ProfileTile = ({ p, big, list, onOpenPhoto }) => {
   };
 
 // 15.11: «Chat private» — l'elenco delle api con cui ci si è scritti, la più recente in alto
-function InboxView({ rows, loading, unreadBy, onOpen, onBack }) {
+function InboxView({ rows, loading, unreadBy, onOpen, onBack, people }) {
+  const [q, setQ] = useState("");   // 15.13: ricerca di un'ape in cima all'elenco
+  const ql = q.trim().toLowerCase();
+  const allRows = rows;
+  const others = ql ? (people || []).filter(p => p.id && (p.name || "").toLowerCase().includes(ql) && !allRows.some(r => r.id === p.id)).slice().sort((a, b) => a.name.localeCompare(b.name, "it")).slice(0, 40) : [];
+  rows = ql ? allRows.filter(r => (r.name || "").toLowerCase().includes(ql)) : allRows;
   const when = at => { const d = new Date(at); if (isNaN(d)) return ""; const now = new Date(); const same = d.toDateString() === now.toDateString(); return same ? d.toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString(LOCALE(), { day: "2-digit", month: "2-digit" }); };
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", background: BODY }}>
-      <Header title="Chat private" left={<button onClick={onBack} aria-label="Torna indietro" title="Indietro" style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", width: 44, height: 44, margin: "-9px", padding: 0 }}><NavIcon name="back" size={26} color="#fff" sw={2.2} /></button>} />
+      <Header title="Chat con le api" left={<button onClick={onBack} aria-label="Torna indietro" title="Indietro" style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", width: 44, height: 44, margin: "-9px", padding: 0 }}><NavIcon name="back" size={26} color="#fff" sw={2.2} /></button>} />
       <div className="scr" style={{ flex: 1, minHeight: 0, overflowY: "auto", paddingBottom: "calc(16px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))" }}>
-        {rows.length === 0
+        <div style={{ position: "sticky", top: 0, zIndex: 2, padding: "10px 16px", background: BODY }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, background: CARD, borderRadius: 12, padding: "0 12px", minHeight: 44, border: `1px solid ${LINE}` }}>
+            <NavIcon name="search" size={17} color={TXT2} />
+            <input value={q} onChange={e => setQ(e.target.value)} type="search" enterKeyHint="search" autoCapitalize="none" autoCorrect="off" aria-label="Cerca un'ape" placeholder="Cerca un'ape…" style={{ flex: 1, minWidth: 0, height: 44, border: "none", outline: "none", background: "none", fontSize: 16, color: TXT, fontFamily: "'Inter',sans-serif" }} />
+            {q && <button onClick={() => setQ("")} aria-label="Cancella la ricerca" style={{ background: "none", border: "none", cursor: "pointer", color: TXT2, fontSize: 20, lineHeight: 1, width: 36, height: 44, padding: 0 }}>×</button>}
+          </div>
+        </div>
+        {ql && rows.length === 0 && others.length === 0 && <div style={{ padding: "34px 26px", textAlign: "center", color: TXT2, fontSize: 14, lineHeight: 1.55 }}>Nessuna ape con questo nome.</div>}
+        {ql ? null : rows.length === 0
           ? <div style={{ padding: "44px 26px", textAlign: "center", color: TXT2, fontSize: 14, lineHeight: 1.55 }}>{loading ? "Carico le chat…" : <>Nessuna chat privata per ora.<br />Per scrivere a un'ape apri il suo profilo e tocca «Scrivi».</>}</div>
-          : rows.map(r => { const n = unreadBy[r.id] || 0; return (
+          : null}
+        {rows.map(r => { const n = unreadBy[r.id] || 0; return (
             <button key={r.id} onClick={() => onOpen(r)} aria-label={n > 0 ? `Chat con ${r.name}: ${n} da leggere` : `Chat con ${r.name}`} style={{ width: "100%", display: "flex", alignItems: "center", gap: 13, padding: "12px 16px", minHeight: 70, background: n > 0 ? HBLUE + "0C" : "transparent", border: "none", borderBottom: `1px solid ${LINE}`, cursor: "pointer", textAlign: "left", fontFamily: "'Inter',sans-serif" }}>
               <UserAvatar src={r.ava} size={50} />
               <span style={{ flex: 1, minWidth: 0 }}>
@@ -3652,6 +3669,13 @@ function InboxView({ rows, loading, unreadBy, onOpen, onBack }) {
                 </span>
               </span>
             </button>); })}
+        {others.length > 0 && <div style={{ padding: "14px 16px 6px", fontSize: 12, fontWeight: 700, letterSpacing: ".06em", color: TXT2, textTransform: "uppercase" }}>Altre api</div>}
+        {others.map(p => (
+          <button key={p.id} onClick={() => onOpen(p)} aria-label={`Scrivi a ${p.name}`} style={{ width: "100%", display: "flex", alignItems: "center", gap: 13, padding: "10px 16px", minHeight: 64, background: "transparent", border: "none", borderBottom: `1px solid ${LINE}`, cursor: "pointer", textAlign: "left", fontFamily: "'Inter',sans-serif" }}>
+            <UserAvatar src={p.ava} size={44} />
+            <b data-notr="1" style={{ flex: 1, minWidth: 0, fontSize: 15, color: TXT, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</b>
+            <span style={{ fontSize: 13, fontWeight: 700, color: HONEY2, flexShrink: 0 }}>Scrivi</span>
+          </button>))}
       </div>
     </div>
   );
@@ -3725,7 +3749,7 @@ function ProfileView({ onOpenInbox, dmUnread = 0, onDeleteAccount, onGender, use
         )}
         {/* AZIONI */}
         {/* 15.12: «Chat private» in evidenza, sopra «Tutti i cieli» e «Impostazioni» */}
-        {onOpenInbox && <button onClick={onOpenInbox} aria-label={dmUnread > 0 ? `Chat private: ${dmUnread} messaggi da leggere` : "Apri le chat private"} style={{ position: "relative", width: "calc(100% - 32px)", minHeight: 50, margin: "12px 16px 0", borderRadius: 14, border: "none", background: HONEY, color: INK, fontFamily: "'Inter',sans-serif", fontWeight: 700, fontSize: 15, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 9, boxShadow: `0 8px 22px ${HONEY}44` }}><NavIcon name="commentFill" size={19} color={INK} />Chat private{dmUnread > 0 && <span style={{ minWidth: 22, height: 22, padding: "0 6px", boxSizing: "border-box", borderRadius: 11, background: "#E5484D", color: "#fff", fontSize: 12, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center", border: `2px solid ${HONEY}` }}>{dmUnread > 99 ? "99+" : dmUnread}</span>}</button>}
+        {onOpenInbox && <button onClick={onOpenInbox} aria-label={dmUnread > 0 ? `Chat con le api: ${dmUnread} messaggi da leggere` : "Apri le chat con le api"} style={{ position: "relative", width: "calc(100% - 32px)", minHeight: 50, margin: "12px 16px 0", borderRadius: 14, border: "none", background: HONEY, color: INK, fontFamily: "'Inter',sans-serif", fontWeight: 700, fontSize: 15, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 9, boxShadow: `0 8px 22px ${HONEY}44` }}><NavIcon name="commentFill" size={19} color={INK} />Chat con le api{dmUnread > 0 && <span style={{ minWidth: 22, height: 22, padding: "0 6px", boxSizing: "border-box", borderRadius: 11, background: "#E5484D", color: "#fff", fontSize: 12, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center", border: `2px solid ${HONEY}` }}>{dmUnread > 99 ? "99+" : dmUnread}</span>}</button>}
         <div style={{ display: "flex", gap: 8, margin: "10px 16px 0" }}>
           {onArchive && <button onClick={onArchive} aria-label="Apri tutti i tuoi cieli, mese per mese" style={{ flex: 1, height: 44, borderRadius: 14, border: "none", background: ELEC, color: "#fff", fontFamily: "'Inter',sans-serif", fontWeight: 700, fontSize: 13.5, cursor: "pointer" }}>Tutti i cieli</button>}
           <button onClick={onOpenNotif} style={{ flex: 1, height: 44, borderRadius: 14, border: `1px solid ${LINE}`, background: NIGHT3, color: TXT, fontFamily: "'Inter',sans-serif", fontWeight: 700, fontSize: 13.5, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><NavIcon name="gear" size={16} color={TXT} sw={2} />Impostazioni</button>
@@ -5988,11 +6012,12 @@ function AppInner() {
     markAlertRead(a);
     if (a.type === "broadcast" || a.type === "alert") { setAlertPop(a); return; }
     if (a.type === "alert" && (String(a.alert_key || "").startsWith("off|") || /^Allerta ufficiale/.test(a.text || ""))) { setOverlay(null); setTab("beecast"); return; }   // 15.06: le allerte ufficiali si leggono in BeeCast
-    if (a.type === "alert") { setOverlay(null); setTab("eventi"); return; }   // le allerte vivono negli Eventi
+    if (a.type === "alert") { setOverlay(null); setEvView("meteo"); setTab("eventi"); return; }   // le allerte vivono negli Eventi
     if (a.type === "nudge") { setOverlay("post"); return; }
     if (a.type === "followEvent") {                                   // dritti alla pagina Eventi, sulla card giusta
       setOverlay(null); setTab("eventi");
       if (a.post_id) {
+        { const fe = events.find(x => String(x.id) === String(a.post_id)); if (fe) setEvView((fe.kind || "meteo") === "social" ? "social" : "meteo"); }   // 15.13: la vista giusta per la card
         setFocusEventId(a.post_id);
         setTimeout(() => { try { document.getElementById("event-" + a.post_id)?.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (_) {} }, 350);
         setTimeout(() => setFocusEventId(null), 4500);
@@ -6591,7 +6616,7 @@ function AppInner() {
     setUser(null);
     return true;
   };
-  const [evView, setEvView] = useState("meteo");   // vista corrente della pagina Eventi: meteo | social
+  const [evView, setEvView] = useState("social");   // vista corrente della pagina Eventi: meteo | social (15.13: si apre sui social)
   const addEvent = async e => {
     setOverlay(null);
     setEvView((e.kind || "meteo") === "social" ? "social" : "meteo");   // si resta dove è nato l'evento
@@ -6632,7 +6657,7 @@ function AppInner() {
     return { photo: { src: p.img, caption: p.caption, items, index }, back: o };
   });
   if (overlay === "archive") return wrap(<ArchiveView posts={archive.posts} loading={archive.loading} who={archive.who} onBack={() => setOverlay(archive.back || "profile")} onStar={onStar} onChat={openChatFromPost} onOpenUser={openUser} onOpenPhoto={openPhoto} onView={onView} />);
-  if (overlay === "inbox") return wrap(<InboxView rows={inboxRows} loading={inbox === null} unreadBy={dmUnreadBy} onBack={() => setOverlay("profile")} onOpen={r => openDirectChat({ id: r.id, name: r.name, ava: r.ava }, "inbox")} />);
+  if (overlay === "inbox") return wrap(<InboxView people={contacts.filter(c => !c.me && !blocked.has(c.id))} rows={inboxRows} loading={inbox === null} unreadBy={dmUnreadBy} onBack={() => setOverlay("profile")} onOpen={r => openDirectChat({ id: r.id, name: r.name, ava: r.ava }, "inbox")} />);
   if (overlay === "profile") return wrap(<ProfileView onOpenInbox={sb?.isConfigured ? () => setOverlay("inbox") : undefined} dmUnread={dmUnread} km={km} setKm={setKm} user={user} posts={withAward(allPosts)} postsCount={myPostCount} onlineCount={onlineCount} geoPrecise={true} onToggleGeo={null} onArchive={sb?.isConfigured && sb.getArchivedPosts ? openArchive : undefined} onDeleteAccount={sb?.isConfigured ? () => setDelAsk(true) : undefined} onLogout={() => { if (sb?.isConfigured) sb.logout().catch(() => {}); try { localStorage.removeItem("bw_profile"); localStorage.removeItem("bw_cfg_uid"); } catch (_) {} cfgRef.current = { uid: null, app: null, ready: false }; setUser(null); setTab("feed"); setOverlay(null); }} onBack={() => setOverlay(null)} onAvatar={saveAvatar} onOpenNotif={() => setOverlay("notif")} notif={notif} onDelete={deletePost} onEdit={p => setEditTarget(p)} onOpenPhoto={openPhoto}
     onRename={async () => {
       const r = await ask({ title: "Il tuo nome", text: "È il nome che le altre api vedono sui tuoi cieli.", confirmLabel: "Salva", fields: [{ k: "name", label: "Nome su Beeweat", value: user.name, min: 2, minMsg: "Il nome è troppo corto." }] });   // 14.85
