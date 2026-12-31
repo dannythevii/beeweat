@@ -4,10 +4,10 @@ Aggiornato il 31 dicembre 2026. Da aggiornare a ogni versione.
 
 | | Versione | Dove |
 |---|---|---|
-| Online (ramo `main`) | 15.13 | app.beeweat.com |
-| In prova | 15.14 | ramo `claude/fotocamera-bee-eye` |
+| Online (ramo `main`) | 15.14 | app.beeweat.com |
+| Precedente, per tornare indietro | 15.13 | commit `a1b27b3` |
 
-## Novità della 15.14 (in prova)
+## Novità della 15.14
 
 **Fotocamera**
 - La foto usa il mirino dentro l'app, come il video. Prima apriva l'app fotocamera del telefono, più lenta a partire.
@@ -22,18 +22,14 @@ Aggiornato il 31 dicembre 2026. Da aggiornare a ogni versione.
 - Risposta con campi garantiti e nuova condizione «Molto nuvoloso», che l'app conosceva già.
 - Gli errori ora si leggono nei Logs della funzione su Supabase.
 
-## Come provarla
+## Come provare una versione
 
-Sul computer:
+Ogni ramo inviato su GitHub ha la sua anteprima su Vercel, da aprire con il browser del telefono. Sul computer:
 
 ```
-git fetch origin
-git checkout claude/fotocamera-bee-eye
 npm install
 npm run dev
 ```
-
-Sul telefono serve un indirizzo https (senza, il browser non dà la fotocamera): va bene l'anteprima di Vercel del ramo, se il progetto Vercel è collegato a GitHub.
 
 **Attenzione:** l'anteprima usa lo stesso database dell'app online. I cieli pubblicati per prova finiscono nel feed vero.
 
@@ -45,18 +41,20 @@ Sul telefono serve un indirizzo https (senza, il browser non dà la fotocamera):
 - [ ] Uscita dalla schermata: la spia della fotocamera si spegne
 - [ ] Foto di un cielo grigio: Bee-Eye risponde
 
-## Come pubblicarla (in quest'ordine)
+## Come pubblicare
 
 1. **Bee-Eye.** Si pubblica su Supabase, non con Vercel:
    ```
    supabase functions deploy bee-eye
    ```
    Poi fotografare un cielo grigio e guardare Supabase → Edge Functions → `bee-eye` → Invocations: deve comparire 200.
-2. **Sito.** Unire il ramo in `main` dopo l'approvazione dei coautori. L'app Android carica il sito, quindi non serve una nuova versione sullo store.
+2. **Sito.** Unire il ramo in `main` dopo l'approvazione dei coautori: Vercel pubblica da solo. L'app Android carica il sito, quindi non serve una nuova versione sullo store.
+
+Per tornare indietro: Vercel → Deployments → la pubblicazione precedente → Instant Rollback.
 
 ## Da fare
 
-- [ ] Prova della 15.14 su telefoni veri
+- [ ] Pubblicare la nuova Bee-Eye su Supabase, se non è già stato fatto
 - [ ] Aggiungere al repository gli script SQL citati in `LEGGIMI.md`
 - [ ] Aggiornare `LEGGIMI.md` (fermo alla 14.68) e `README.md`
 - [ ] Decidere se tenere pubblico il repository
