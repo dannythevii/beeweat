@@ -284,6 +284,7 @@ const DICT = {
   "Impostazioni → Safari → Posizione → \"Chiedi\"": "Settings → Safari → Location → \"Ask\"", "Mentre usi l'app": "While using the app",
 
   // fotocamera e pubblicazione
+  "Foto dal vivo · mai dall'archivio": "Live photo · never from the gallery", "Fotocamera del telefono": "Phone camera", "Alta qualità": "High quality",   // 15.14
   "Apri la fotocamera 📸": "Open the camera 📸", "Si apre la fotocamera del telefono · mai dall'archivio": "The phone camera opens · never from the gallery",
   "Solo cielo, mare e natura, scattati adesso.": "Only sky, sea and nature, shot right now.", "Solo natura, cielo e mare": "Only nature, sky and sea",
   "Scattato adesso, dal vivo. Le foto con persone in primo piano vengono scartate dagli occhi dell'alveare.": "Shot right now, live. Photos with people in the foreground are discarded by the eyes of the hive.",

@@ -6,7 +6,7 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "15.13";
+const APP_VERSION = "15.14";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 // 15.09: l'app Android (guscio Capacitor): lì lo schermo passa sotto i tasti di sistema
@@ -3146,16 +3146,23 @@ function CameraView({ onPost, onBack, geoReal, geoApprox, onAskGeo, onCityOnly, 
       <div style={{ marginTop: 3, fontSize: 12, fontWeight: 700, color: "#fff", textShadow: "0 1px 3px rgba(0,0,0,.6)", letterSpacing: ".04em" }}>{dirLabel(h)} · {Math.round(h)}°{!headingReal && <span style={{ fontWeight: 600, opacity: .85 }}> {canAskSensor ? "tocca 👆" : "demo"}</span>}</div>
     </div>
   );
+  // 15.14: il mirino dell'app serve sia per la foto sia per il video (prima la foto apriva sempre l'app fotocamera del telefono, lenta a partire)
+  const [mode, setMode] = useState("photo");          // photo | video
+  const startSeq = useRef(0);   // 15.14: ogni accensione ha il suo numero; se nel frattempo si cambia modo o si esce, quella vecchia si spegne da sé
+  const stopCam = () => { startSeq.current++; if (streamRef.current) streamRef.current.getTracks().forEach(t => t.stop()); streamRef.current = null; setStreaming(false); };
   const start = useCallback(async () => {
+    stopCam();
+    const my = startSeq.current;
     try {
-      if (streamRef.current) streamRef.current.getTracks().forEach(t => t.stop());
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         setErr({ kind: "unsupported", msg: "Questo browser non dà accesso alla fotocamera. Succede nei browser interni di WhatsApp, Instagram o Facebook: apri app.beeweat.com direttamente in Safari o Chrome (tocca ⋯ → \"Apri nel browser\")." });
         return;
       }
-      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } }, audio: false });   // 14.88: 720p a 30 fps — più leggero per la ripresa su iPhone
+      const [w, h] = mode === "photo" ? [1920, 1080] : [1280, 720];   // foto: Full HD · video: 720p a 30 fps, più leggero per la ripresa su iPhone (14.88)
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: 30, max: 30 } }, audio: false });
+      if (my !== startSeq.current) { s.getTracks().forEach(t => t.stop()); return; }   // accensione superata: la fotocamera non resta accesa di nascosto
       try { localStorage.setItem("bw_cam_ok", "1"); } catch (_) {}   // sì ricevuto: l'invito non serve più
-      streamRef.current = s; if (videoRef.current) { videoRef.current.srcObject = s; videoRef.current.play(); } setStreaming(true); setErr(null);
+      streamRef.current = s; if (videoRef.current) { videoRef.current.srcObject = s; videoRef.current.play()?.catch(() => {}); } setStreaming(true); setErr(e => e?.kind === "rec" ? e : null);   // l'avviso «non registra video» resta leggibile
       // capacità del sensore: zoom hardware e torcia (dove il dispositivo le espone)
       setZoom(1); setTorchOn(false);
       try {
@@ -3164,6 +3171,7 @@ function CameraView({ onPost, onBack, geoReal, geoApprox, onAskGeo, onCityOnly, 
         setTorchAvail(!!caps.torch);
       } catch (_) { setZoomCaps(null); setTorchAvail(false); }
     } catch (e) {
+      if (my !== startSeq.current) return;
       const name = e?.name || "";
       if (name === "NotAllowedError" || name === "PermissionDeniedError")
         setErr({ kind: "denied", msg: "Permesso fotocamera negato (ora o in passato). Riattivalo: icona 🔒 nella barra dell'indirizzo → Autorizzazioni → Fotocamera → Consenti. Su iPhone: Impostazioni → Safari → Fotocamera → Consenti." });
@@ -3174,16 +3182,15 @@ function CameraView({ onPost, onBack, geoReal, geoApprox, onAskGeo, onCityOnly, 
       else
         setErr({ kind: "err", msg: "Fotocamera non avviabile: " + (e?.message || name || "errore sconosciuto") });
     }
-  }, [facing]);
+  }, [facing, mode]);
   const [camInvite, setCamInvite] = useState(false);   // fotocamera nativa: il telefono chiede il permesso da sé
-  useEffect(() => { return () => { if (streamRef.current) streamRef.current.getTracks().forEach(t => t.stop()); }; }, []);   // fotocamera nativa: nessun flusso video in pagina
   const acceptCamInvite = () => setCamInvite(false);
   const [flash, setFlash] = useState(false);
   // ── 14.80: CIELO IN MOVIMENTO — 5 secondi di video, muto, registrato nel mirino dell'app ──
   // La foto resta la base del cielo (copertina = primo fotogramma, stessa verifica degli occhi dell'alveare); il video è un arricchimento.
   // Dove il browser non registra (vecchi browser, app dentro la cornice di beeweat.com) la pillola «Movimento» non compare.
+  // 15.14: la stessa condizione vale per il mirino della foto; dove manca, la foto usa come prima la fotocamera del telefono.
   const canVideo = useMemo(() => { try { return typeof MediaRecorder !== "undefined" && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && window.self === window.top; } catch (_) { return false; } }, []);
-  const [mode, setMode] = useState("photo");          // photo | video
   const [recording, setRecording] = useState(false);
   const [recMs, setRecMs] = useState(0);              // avanzamento 0‥5000 per l'anello attorno allo scatto
   const [videoBlob, setVideoBlob] = useState(null), [videoUrl, setVideoUrl] = useState(null);
@@ -3227,11 +3234,7 @@ function CameraView({ onPost, onBack, geoReal, geoApprox, onAskGeo, onCityOnly, 
       setVideoBlob(blob); setVideoUrl(URL.createObjectURL(blob));
       setCaptured(recCoverRef.current); setShotDir({ deg: Math.round(heading), label: dirLabel(heading) });
       try { localStorage.setItem("bw_cam_ok", "1"); } catch (_) {}
-      try {   // 14.88: ora che la fotocamera è spenta, gli occhi cominciano a guardare la copertina (in sordina, dopo l'anteprima)
-        const cv = canvasRef.current; const key = cv.width + "x" + cv.height + ":" + Date.now(); cv.__bwKey = key;
-        preRef.current = { key, p: new Promise((res, rej) => setTimeout(() => withTimeout(analyzePhoto(cv), 12000).then(res, rej), 600)) };
-        preRef.current.p.catch(() => {});
-      } catch (_) { preRef.current = null; }
+      preAnalyze(canvasRef.current, 600);   // 14.88: solo ora che la fotocamera è spenta gli occhi guardano la copertina
     };
     try { rec.start(); } catch (_) { setErr({ kind: "rec", msg: "Registrazione non avviabile: riprova." }); recRef.current = null; return; }
     setErr(null);
@@ -3249,14 +3252,22 @@ function CameraView({ onPost, onBack, geoReal, geoApprox, onAskGeo, onCityOnly, 
     if (recording) { if (recMs >= 1000) stopRec(); return; }   // un secondo tocco dopo almeno 1 s chiude prima
     startRec();
   };
-  useEffect(() => {   // il mirino dal vivo serve solo per il movimento; per la foto resta la fotocamera del telefono
-    if (mode === "video" && !captured) { start(); }
-    else if (streamRef.current) { streamRef.current.getTracks().forEach(t => t.stop()); streamRef.current = null; setStreaming(false); }
-    return () => { clearRecTimers(); };
+  useEffect(() => {   // 15.14: mirino acceso finché non si scatta; allo scatto, al cambio di modo e all'uscita si spegne
+    if (canVideo && !captured) start();
+    return () => { clearRecTimers(); stopCam(); };
   }, [mode, captured, facing]);
+  useEffect(() => {   // 15.14: tornando nell'app (o dalle Impostazioni) il mirino spento dal telefono si riaccende
+    const onVis = () => {
+      const track = streamRef.current?.getVideoTracks()[0];
+      if (document.visibilityState === "visible" && canVideo && !captured && (!track || track.readyState === "ended")) start();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [captured, start]);
   useEffect(() => () => { clearRecTimers(); if (videoUrl) { try { URL.revokeObjectURL(videoUrl); } catch (_) {} } }, []);
-  useEffect(() => { _camLive = !!streaming; return () => { _camLive = false; }; }, [streaming]);   // 14.88
-  const capture = () => { const v = videoRef.current, c = canvasRef.current; if (!v || !c) return;
+  const camBusy = canVideo && !captured && (streaming || !err);   // mirino acceso o in accensione: i modelli AI aspettano (14.88, 15.14 anche per la foto)
+  useEffect(() => { _camLive = camBusy; return () => { _camLive = false; }; }, [camBusy]);
+  const capture = () => { const v = videoRef.current, c = canvasRef.current; if (!v || !c || !v.videoWidth) return;   // foto dal mirino: il fotogramma inquadrato
     let rm = false; try { rm = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (_) {}
     if (!rm) { setFlash(true); setTimeout(() => setFlash(false), 140); }   // 14.21: niente lampo bianco se l'utente chiede meno movimento
     const dz = zoomCaps ? 1 : zoom;               // zoom digitale: ritaglio reale del fotogramma
@@ -3264,12 +3275,19 @@ function CameraView({ onPost, onBack, geoReal, geoApprox, onAskGeo, onCityOnly, 
     const ar = FORMAT_AR[format];                 // formato scelto: ritaglio centrato (16:9 / pano 21:9)
     if (ar) { if (sw / sh > ar) sw = sh * ar; else sh = sw / ar; }
     c.width = Math.round(sw); c.height = Math.round(sh);
-    c.getContext("2d").drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, c.width, c.height); setCaptured(c.toDataURL("image/jpeg", .85)); setShotDir({ deg: Math.round(heading), label: dirLabel(heading) }); streamRef.current?.getTracks().forEach(t => t.stop()); setStreaming(false); };
+    c.getContext("2d").drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, c.width, c.height); setErr(null); setCaptured(c.toDataURL("image/jpeg", .85)); setShotDir({ deg: Math.round(heading), label: dirLabel(heading) });
+    preAnalyze(c, 400); };   // il mirino si spegne da solo appena c'è lo scatto
   const [ai, setAi] = useState(null);
   const aiSeqRef = useRef(0);
   const preRef = useRef(null);   // 14.64: analisi locale avviata allo scatto { canvasKey, p }
   const CLOUD_MAP = { "Sereno": "☀️ Sereno", "Poco nuvoloso": "⛅ Poco nuvoloso", "Molto nuvoloso": "☁️ Molto nuvoloso", "Coperto": "☁️ Molto nuvoloso", "Nuvoloso": "☁️ Molto nuvoloso", "Pioggia": "🌧️ Pioggia", "Temporale": "⛈️ Temporale", "Neve": "❄️ Neve", "Nebbia": "🌫️ Nebbia", "Ventoso": "🌬️ Ventoso", "Arcobaleno": "🌈 Arcobaleno" };
   const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+  // Avvia l'analisi locale dello scatto in sordina, un attimo dopo l'anteprima (14.64, 14.76): vale per mirino, video e fotocamera del telefono
+  const preAnalyze = (c, ms) => {
+    const key = c.width + "x" + c.height + ":" + Date.now(); c.__bwKey = key;
+    preRef.current = { key, p: new Promise((res, rej) => setTimeout(() => withTimeout(analyzePhoto(c), 12000).then(res, rej), ms)) };
+    preRef.current.p.catch(() => {});
+  };
   const cloudCheck = onCloudCheck ? ((img, hints) => withTimeout(onCloudCheck(img, hints), 9000).catch(() => null)) : null;   // Bee-Eye risponde entro 9 s o passa la mano
   const famOf = x => (x || "").trim().split(" ")[0];   // 14.62: la "famiglia" di una condizione è la sua icona
   const runAI = (ctx = {}) => {
@@ -3385,24 +3403,22 @@ function CameraView({ onPost, onBack, geoReal, geoApprox, onAskGeo, onCityOnly, 
         setCaptured(c.toDataURL("image/jpeg", .85));
         setShotDir({ deg: Math.round(heading), label: dirLabel(heading) });
         try { localStorage.setItem("bw_cam_ok", "1"); } catch (_) {}
-        try {   // 14.64: occhi al lavoro subito · 14.76: ma un attimo dopo l'anteprima, così la foto compare senza aspettare
-          const key = c.width + "x" + c.height + ":" + Date.now(); c.__bwKey = key;
-          preRef.current = { key, p: new Promise((res, rej) => setTimeout(() => withTimeout(analyzePhoto(c), 12000).then(res, rej), 400)) };
-          preRef.current.p.catch(() => {});
-        } catch (_) { preRef.current = null; }
+        preAnalyze(c, 400);
       } finally { URL.revokeObjectURL(url); }
     };
     im.onerror = () => { URL.revokeObjectURL(url); alert("Foto non leggibile.\nScatta di nuovo."); };
     im.src = url;
   };
-  const retake = () => { aiSeqRef.current++; setCaptured(null); setAi(null); setArmed(false); setStep(0); setPosting(false); dropVideo(); if (mode !== "video") setTimeout(() => shotRef.current?.click(), 50); };
+  // 15.14: per la qualità massima (HDR, notte) resta la fotocamera del telefono; il mirino si spegne prima, così non se la contendono
+  const openPhoneCam = () => { const inp = shotRef.current; if (!inp) return; stopCam(); inp.oncancel = () => start(); inp.click(); };
+  const retake = () => { aiSeqRef.current++; setCaptured(null); setAi(null); setArmed(false); setStep(0); setPosting(false); dropVideo(); if (!canVideo) setTimeout(() => shotRef.current?.click(), 50); };   // con il mirino basta tornare all'inquadratura
   useEffect(() => { if (pendingShot) { onNativeShot({ target: { files: [pendingShot], value: "" } }); onShotConsumed && onShotConsumed(); } }, [pendingShot]);   // 14.47: scatto già fatto dal tocco su «Scatta»
   const [hint, setHint] = useState(true);   // 14.47: l'avviso resta 20 secondi, poi sparisce
   useEffect(() => { const t = setTimeout(() => setHint(false), 20000); return () => clearTimeout(t); }, []);
   useEffect(() => {   // blocco in verticale mentre la fotocamera è aperta (Android; il web su iPhone non lo consente)
     try { screen.orientation?.lock?.("portrait").catch(() => {}); } catch (_) {}
-    const warm = setTimeout(() => { loadAIModels(true).catch(() => {}); }, 400);   // 15.05: subito, mentre è aperta la fotocamera del telefono   // 14.76: prima la fotocamera, gli occhi AI si preparano dopo, in sordina
-    return () => { clearTimeout(warm); try { screen.orientation?.unlock?.(); } catch (_) {} };
+    // 15.14: niente più modelli AI all'apertura (rallentavano la fotocamera): li carica preAnalyze, dopo lo scatto
+    return () => { try { screen.orientation?.unlock?.(); } catch (_) {} };
   }, []);
   const [saved, setSaved] = useState(false);
   const savePhoto = async () => {
@@ -3501,16 +3517,16 @@ function CameraView({ onPost, onBack, geoReal, geoApprox, onAskGeo, onCityOnly, 
       </div>
       <input ref={shotRef} type="file" accept="image/*" capture="environment" onChange={onNativeShot} style={{ display: "none" }} />
       <canvas ref={canvasRef} style={{ display: "none" }} />
-      {hint && <div role="status" onClick={() => setHint(false)} className="fade-up" style={{ position: "absolute", left: 18, right: 18, bottom: "calc(206px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))", zIndex: 40, background: "rgba(10,16,40,.86)", border: `1px solid rgba(255,255,255,.16)`, borderRadius: 16, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12, color: "#fff", boxShadow: "0 10px 30px rgba(0,0,0,.35)" }}>{/* 14.47: in basso, 20 secondi */}
+      {hint && !captured && !err && <div role="status" onClick={() => setHint(false)} className="fade-up" style={{ position: "absolute", left: 18, right: 18, bottom: "calc(206px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))", zIndex: 40, background: "rgba(10,16,40,.86)", border: `1px solid rgba(255,255,255,.16)`, borderRadius: 16, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12, color: "#fff", boxShadow: "0 10px 30px rgba(0,0,0,.35)" }}>{/* 14.47: in basso, 20 secondi · 15.14: solo mentre si inquadra, mai sopra un errore o la scelta del cielo */}
         <span style={{ width: 36, height: 36, borderRadius: 11, background: "rgba(245,184,46,.18)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><NavIcon name="eye" size={18} color={HONEY2} sw={2} /></span>
         <span style={{ fontSize: 12.5, lineHeight: 1.35 }}><b style={{ display: "block", fontSize: 13.5 }}>Solo natura, cielo e mare</b><span style={{ color: "rgba(255,255,255,.75)" }}>Scattato adesso, dal vivo. Le foto con persone in primo piano vengono scartate dagli occhi dell'alveare.</span></span>
       </div>}
       {!captured ? (
         /* ── PRIMA DELLO SCATTO: il mirino di Beeweat ── */
-        <div onTouchStart={mode === "video" ? onPinchStart : undefined} onTouchMove={mode === "video" ? onPinchMove : undefined} onTouchEnd={mode === "video" ? onPinchEnd : undefined} style={{ flex: 1, position: "relative", overflow: "hidden", background: "linear-gradient(180deg,#1E4FA8 0%,#5C9BE3 42%,#F6C98B 86%,#F08A5D 100%)", display: "flex", flexDirection: "column" }}>
-          {mode === "video" && <video ref={videoRef} autoPlay muted playsInline style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", background: "#000", transform: zoomCaps ? "none" : `scale(${zoom})`, transformOrigin: "center" }} />}{/* 14.80: mirino dal vivo per il movimento */}
+        <div onTouchStart={streaming ? onPinchStart : undefined} onTouchMove={streaming ? onPinchMove : undefined} onTouchEnd={streaming ? onPinchEnd : undefined} style={{ flex: 1, position: "relative", overflow: "hidden", background: "linear-gradient(180deg,#1E4FA8 0%,#5C9BE3 42%,#F6C98B 86%,#F08A5D 100%)", display: "flex", flexDirection: "column" }}>
+          {canVideo && <video ref={videoRef} autoPlay muted playsInline style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", background: "#000", transform: zoomCaps ? "none" : `scale(${zoom})`, transformOrigin: "center", opacity: streaming ? 1 : 0, transition: "opacity .15s" }} />}{/* mirino dal vivo: video (14.80) e foto (15.14) */}
           <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to bottom, rgba(5,10,30,.45), rgba(5,10,30,0) 30%, rgba(5,10,30,0) 55%, rgba(5,10,30,.9))" }} />
-          {mode === "video" && streaming && <Compass h={heading} />}
+          {streaming && <Compass h={heading} />}
           {mode === "video" && recording && <div role="status" style={{ position: "absolute", top: 22, left: "50%", transform: "translateX(-50%)", display: "inline-flex", alignItems: "center", gap: 7, background: "rgba(0,0,0,.5)", color: "#fff", fontSize: 13, fontWeight: 700, borderRadius: 999, padding: "6px 12px" }}><span style={{ width: 9, height: 9, borderRadius: "50%", background: "#F0565B", boxShadow: "0 0 0 3px rgba(240,86,91,.35)" }} />{(Math.max(0, VIDEO_MS - recMs) / 1000).toFixed(1)} s</div>}
           <div style={{ position: "absolute", left: 18, top: 22, color: "#fff", textShadow: "0 2px 12px rgba(0,0,0,.35)" }}>
             <div style={{ fontFamily: "'Inter',sans-serif", fontSize: 72, fontWeight: 300, letterSpacing: "-4px", lineHeight: 1 }}>{temp !== "" ? `${Math.round(+temp)}°` : "—"}</div>
@@ -3524,7 +3540,7 @@ function CameraView({ onPost, onBack, geoReal, geoApprox, onAskGeo, onCityOnly, 
                 <button key={k} role="radio" aria-checked={on} onClick={() => { setErr(null); setMode(k); }} style={{ height: 34, padding: "0 14px", borderRadius: 999, border: on ? "none" : "1px solid rgba(255,255,255,.28)", background: on ? HONEY : "rgba(0,0,0,.35)", color: on ? INK : "#fff", fontFamily: "'Inter',sans-serif", fontWeight: 700, fontSize: 12.5, display: "flex", alignItems: "center", gap: 6, cursor: "pointer", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}><NavIcon name={ic} size={15} color={on ? INK : "#fff"} sw={2.1} />{lb}</button>
               ); })}
             </div>}
-            <div style={{ textAlign: "center", fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.75)", marginBottom: 12 }}>{mode === "video" ? (recording ? "Tieni il telefono fermo: si ferma da solo a 5 secondi" : "Video di 5 secondi · senza audio") : "Si apre la fotocamera del telefono · mai dall'archivio"}</div>
+            <div style={{ textAlign: "center", fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,.75)", marginBottom: 12 }}>{mode === "video" ? (recording ? "Tieni il telefono fermo: si ferma da solo a 5 secondi" : "Video di 5 secondi · senza audio") : canVideo && (streaming || !err) ? "Foto dal vivo · mai dall'archivio" : "Si apre la fotocamera del telefono · mai dall'archivio"}</div>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 26px" }}>
               <button onClick={onBack} aria-label="Annulla" title="Annulla" style={{ width: 48, height: 48, borderRadius: "50%", background: "rgba(255,255,255,.14)", border: "1px solid rgba(255,255,255,.16)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><NavIcon name="close" size={20} color="#fff" sw={2} /></button>
               {mode === "video" ? (
@@ -3534,12 +3550,15 @@ function CameraView({ onPost, onBack, geoReal, geoApprox, onAskGeo, onCityOnly, 
                   <span style={{ width: recording ? 34 : 64, height: recording ? 34 : 64, borderRadius: recording ? 9 : "50%", background: recording ? "#F0565B" : "radial-gradient(circle at 35% 30%,#FFE08A,#F5B82E 60%,#E89A1C)", boxShadow: recording ? "0 0 0 6px rgba(240,86,91,.25)" : "0 10px 30px rgba(245,184,46,.5)", display: "flex", alignItems: "center", justifyContent: "center", transition: "all .2s ease" }}>{!recording && <NavIcon name="motion" size={26} color={INK} sw={2.2} />}</span>
                 </button>
               ) : (
-                <button onClick={() => shotRef.current?.click()} aria-label="Scatta il cielo" title="Scatta" style={{ width: 84, height: 84, borderRadius: "50%", border: "4px solid rgba(255,255,255,.9)", background: "transparent", padding: 0, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                /* 15.14: con il mirino acceso scatta subito; se il mirino manca o non parte, apre la fotocamera del telefono */
+                <button onClick={streaming ? capture : openPhoneCam} disabled={camBusy && !streaming} aria-label="Scatta il cielo" title="Scatta" style={{ width: 84, height: 84, borderRadius: "50%", border: "4px solid rgba(255,255,255,.9)", background: "transparent", padding: 0, cursor: "pointer", opacity: camBusy && !streaming ? .6 : 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <span style={{ width: 64, height: 64, borderRadius: "50%", background: "radial-gradient(circle at 35% 30%,#FFE08A,#F5B82E 60%,#E89A1C)", boxShadow: "0 10px 30px rgba(245,184,46,.5)", display: "flex", alignItems: "center", justifyContent: "center" }}><NavIcon name="camera" size={26} color={INK} sw={2.2} /></span>
                 </button>
               )}
               {mode === "video" && streaming && !recording
                 ? <button onClick={() => setFacing(f => f === "environment" ? "user" : "environment")} aria-label="Gira la fotocamera" title="Gira la fotocamera" style={{ width: 48, height: 48, borderRadius: "50%", background: "rgba(255,255,255,.14)", border: "1px solid rgba(255,255,255,.16)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><NavIcon name="flip" size={20} color="#fff" sw={2} /></button>
+                : mode === "photo" && canVideo
+                ? <button onClick={openPhoneCam} aria-label="Fotocamera del telefono" title="Fotocamera del telefono" style={{ position: "relative", width: 48, height: 48, borderRadius: "50%", background: "rgba(255,255,255,.14)", border: "1px solid rgba(255,255,255,.16)", color: "#fff", padding: 0, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><NavIcon name="camera" size={20} color="#fff" sw={2} /><span style={{ position: "absolute", top: 50, left: "50%", transform: "translateX(-50%)", fontFamily: "'Inter',sans-serif", fontSize: 11, fontWeight: 600, whiteSpace: "nowrap" }}>Alta qualità</span></button>
                 : <span style={{ width: 48, height: 48, borderRadius: "50%", background: "rgba(255,255,255,.14)", border: "1px solid rgba(255,255,255,.16)", display: "flex", alignItems: "center", justifyContent: "center" }} title="Lo zaino: le foto in attesa partono da sole"><NavIcon name="bag" size={20} color="#fff" sw={2} /></span>}
             </div>
           </div>
