@@ -4,8 +4,38 @@ Aggiornato il 1 gennaio 2027. Da aggiornare a ogni versione.
 
 | | Versione | Dove |
 |---|---|---|
-| Online (ramo `main`) | 15.22 | app.beeweat.com |
-| Precedente, per tornare indietro | 15.21 | commit `3123036` |
+| Online (ramo `main`) | 15.23 | app.beeweat.com |
+| Precedente, per tornare indietro | 15.22 | commit `e5fef12` |
+
+## Novità della 15.23
+
+Pubblicata il 1 gennaio 2027. L'informativa è stata confrontata con quello che fa il codice, in italiano e in inglese. Il legale non era raggiungibile: il testo dalla 15.21 in poi non è stato letto da un legale.
+
+**Corretto nell'app**, perché l'informativa prometteva già il contrario:
+
+| Dove | Prima | Ora |
+|---|---|---|
+| Nome del posto (OpenStreetMap, Photon, BigDataCloud) | punto esatto | arrotondato a circa 100 m |
+| Ricerca dei cieli vicini, sul nostro server | punto esatto | zona di circa 1 km |
+| Nuvole e satellite nel Radar | riquadro centrato sul punto esatto | riquadro centrato sulla zona |
+
+Esempio: da `40.551234` escono `40.551` per il nome del posto e `40.55` per il resto.
+
+**Aggiunto all'informativa:**
+
+- Punti 2, 3, 6, 9 e 11: assistenza, appunti degli amministratori, chi è collegato, app installata; base giuridica e diritto di opporsi.
+- Punti 2 e 4: zona ricavata dall'indirizzo IP; la città del profilo è pubblica e si aggiorna da sola.
+- Punto 8: Google (caratteri e modelli), jsDelivr, chi riceve l'indirizzo IP, come chiedere le garanzie sui trasferimenti.
+- Punto 10: che cosa resta sul telefono dopo l'uscita (email, ultima posizione, zaino).
+
+**Provato:** 124 righe uguali tra app e sito nelle due lingue; coordinate in uscita controllate con una rete finta; compilazione e apertura in locale. **Non provato:** telefoni veri, app con un'ape collegata.
+
+- [ ] Caricare sul sito `privacy/index.html` con `pubblica-sito.bat`, scelta 3
+- [ ] Far leggere il testo a un legale appena possibile (`PRIVACY-PER-IL-LEGALE.pdf` è fermo alla 15.22)
+- [ ] Termini: il punto 8 parla di sospensioni da 1 giorno a 1 anno, ma il ban dura finché un amministratore non riabilita. Al punto 12 mancano MeteoAlarm, Google e altri fornitori
+- [ ] App Store e Google Play: indicare diagnostica e posizione approssimativa collegata all'utente
+
+Deciso il 1 gennaio 2027: la città del profilo continua a seguire la posizione, come spiega il punto 4 dell'informativa.
 
 ## Novità della 15.22
 
@@ -14,7 +44,7 @@ Pubblicata il 1 gennaio 2027. Cambia solo l'informativa sulla privacy, in italia
 - Ultimo ingresso ed errori dell'app (dalla 15.16): che cosa si registra, chi lo vede, quanto resta. Punti 2, 6 e 9.
 - MeteoAlarm tra le fonti (dalla 15.17); Solano resta per le allerte fuori dall'Italia e per i temporali. Punto 8.
 
-I passi da fare sono quelli elencati nella 15.21. Da decidere con chi cura la privacy: l'informativa non cita gli appunti che gli amministratori scrivono sulle api in Assistenza.
+I passi da fare sono quelli elencati nella 15.21.
 
 ## Novità della 15.21
 
@@ -26,7 +56,7 @@ Pubblicata il 1 gennaio 2027.
 
 Per accendere la manutenzione, nell'ordine:
 
-- [ ] Caricare sul sito `privacy/index.html` con `pubblica-sito.bat`, scelta 3
+- [x] Caricare sul sito `privacy/index.html` con `pubblica-sito.bat`, scelta 3: fatto il 1 gennaio 2027
 - [ ] Avvisare le api con il Megafono, entro il 5 gennaio 2027. Se l'avviso parte dopo, spostare la data nell'informativa
 - [ ] Far leggere il testo a chi cura la privacy
 - [ ] **Non prima del 20 gennaio 2027:** lanciare `sql/beeweat-15.20-controllo.sql` in Supabase; deve rispondere `ok`
@@ -214,6 +244,16 @@ npm run dev
 
 ## Come pubblicare
 
+**Regola: prima di ogni pubblicazione si fa una copia di sicurezza.** Sul computer, nella cartella `Beeweat - tutto`, ci pensa `backup.bat`: mette tutta la cartella (app, sito, documenti) in un solo file dentro `backup`, poi rilegge la copia e la confronta con gli originali.
+
+| Che cosa si pubblica | Come si fa la copia |
+|---|---|
+| App | Lanciare `backup.bat app` prima di inviare su `main`. Se la copia non riesce, non si pubblica |
+| Sito | La fa da solo `pubblica-sito.bat`. Se la copia non riesce, non carica nulla |
+| Niente, copia a mano | Doppio clic su `backup.bat` |
+
+Esempio di nome: `2027-01-01-153000-app-15.22-sito.zip`, cioè data, ora, versione dell'app e motivo. Per recuperare un file si apre lo zip e lo si trascina fuori. Le copie non si cancellano da sole e contengono dati riservati: non vanno mandate a nessuno né messe su GitHub.
+
 1. **Bee-Eye.** Si pubblica su Supabase, non con Vercel:
    ```
    supabase functions deploy bee-eye
@@ -238,9 +278,7 @@ Per tornare indietro: Vercel → Deployments → la pubblicazione precedente →
 - [ ] Provare la 15.15 sul telefono (cinque prove qui sopra)
 - [ ] Fare le prove della 15.17
 - [ ] Fare le prove della 15.16
-- [ ] Elenco dei servizi in Privacy e Termini: aggiungere MeteoAlarm (non riceve dati delle api)
 - [ ] Email di conferma: cercare un'ape rimasta fuori in Supabase → Logs → Auth e in cPanel → Track Delivery (vedi manuale)
-- [ ] Informativa privacy: valutare se citare la segnalazione automatica degli errori (conservata 90 giorni). L'informativa promette 15 giorni di preavviso per le modifiche rilevanti
 - [ ] Pubblicare la nuova Bee-Eye su Supabase, se non è già stato fatto
 - [ ] Aggiungere al repository gli script SQL citati in `LEGGIMI.md`
 - [ ] Aggiornare `LEGGIMI.md` (fermo alla 14.68) e `README.md`
