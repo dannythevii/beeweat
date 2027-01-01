@@ -511,11 +511,19 @@ export async function getUserCount() {
   const { count, error } = await supabase.from("profiles").select("id", { count: "exact", head: true });
   if (error) throw error; return count || 0;
 }
-// Chi è online adesso (presence): leggero, una sola stanza per tutti
+// 15.16: chiama una funzione del database e fa arrivare l'errore a chi la usa. Esempio:
+//   const stato = await callServer("bw_admin_system");
+// `missing` è true sull'errore se lo script SQL che crea la funzione non è ancora stato lanciato.
+export async function callServer(name, params = {}) {
+  const { data, error } = await supabase.rpc(name, params);
+  if (error) throw Object.assign(new Error(error.message || String(error)), { missing: rpcMissing(error) });
+  return data;
+}
+// Chi è online adesso (presence): leggero, una sola stanza per tutti. onCount riceve quante api e (15.16) chi sono: { "<id ape>": [{ at }] }
 export async function subscribePresence(myId, onCount) {
   await authRealtime();
   const ch = supabase.channel("bw-online", { config: { presence: { key: myId } } });
-  ch.on("presence", { event: "sync" }, () => { try { onCount(Object.keys(ch.presenceState()).length); } catch (_) {} })
+  ch.on("presence", { event: "sync" }, () => { try { const bees = ch.presenceState(); onCount(Object.keys(bees).length, bees); } catch (_) {} })
     .subscribe(async status => { if (status === "SUBSCRIBED") { try { await ch.track({ at: Date.now() }); } catch (_) {} } });
   return () => supabase.removeChannel(ch);
 }

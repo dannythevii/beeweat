@@ -6,11 +6,32 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "15.15";
+const APP_VERSION = "15.16";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 // 15.09: l'app Android (guscio Capacitor): lì lo schermo passa sotto i tasti di sistema
 const isAndroidApp = () => { try { const C = window.Capacitor; if (!isNativeApp()) return false; return (C.getPlatform && C.getPlatform() === "android") || /Android/i.test(navigator.userAgent || ""); } catch (_) { return false; } };
+// ─── 15.16: BUON FUNZIONAMENTO ────────────────────────────────────────────────
+// I problemi che le api incontrano arrivano da soli nell'Area riservata (Sistema), senza chiedere uno screenshot.
+// Viaggiano: titolo, dettaglio tecnico, versione, tipo di telefono e schermata. Mai testi, foto o posizione.
+const health = { server: null, screen: "", sent: new Map() };   // modulo Supabase, schermata aperta, problemi già segnalati
+const platformName = () => isNativeApp() ? (isAndroidApp() ? "app Android" : "app iPhone") : /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "web iPhone" : /Android/i.test(navigator.userAgent) ? "web Android" : "web computer";
+// Esempio: reportProblem("avviso", "Messaggio non inviato", errore)
+// kind: «avviso» = l'ape ha visto un messaggio · «guasto» = errore interno, l'app continua · «blocco» = schermata d'errore
+function reportProblem(kind, title, err) {
+  try {
+    const detail = String(err?.message || err || "").replace(/[^\s@]+@[^\s@]+/g, "‹email›");
+    if (!health.server?.isConfigured || !navigator.onLine) return;                                          // senza rete non è un guasto dell'app
+    if (/ResizeObserver|Script error|AbortError|aborted|interrupted by|NotAllowedError/i.test(title + " " + detail)) return;   // rumore del browser
+    if (Date.now() - (health.sent.get(title) || 0) < 10 * 60000 || health.sent.size >= 15) return;          // lo stesso al massimo ogni 10 minuti, 15 tipi per apertura
+    health.sent.set(title, Date.now());
+    health.server.callServer("bw_report_error", { p_kind: kind, p_title: title, p_detail: detail, p_version: APP_VERSION, p_platform: platformName(), p_screen: health.screen }).catch(() => {});
+  } catch (_) {}   // chi segnala un errore non deve mai crearne un altro
+}
+if (typeof window !== "undefined") {
+  window.addEventListener("error", e => { if (e.message) reportProblem("guasto", String(e.message).slice(0, 150), e.error?.stack || e.message); });
+  window.addEventListener("unhandledrejection", e => reportProblem("guasto", String(e.reason?.message || e.reason || "promessa non gestita").slice(0, 150), e.reason?.stack || e.reason));
+}
 const urlB64ToU8 = b64 => {
   const pad = "=".repeat((4 - (b64.length % 4)) % 4);
   const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
@@ -985,6 +1006,7 @@ function AuthScreen({ onLogin, sb }) {
   const [recoverSent, setRecoverSent] = useState(false);
   const [mailMsg, setMailMsg] = useState(null);   // 15.10: pagina «Conferma la tua email»
   const [resent, setResent] = useState(null);
+  const [newEmail, setNewEmail] = useState(null);   // 15.16: «Ho sbagliato indirizzo»: null = casella chiusa
   const HINTS = { name: "Come vuoi farti chiamare", city: "Es. Capri", email: "nome@esempio.it", password: type => type === "password" ? "Almeno 8 caratteri" : "" };   // 14.22
   const inp = (ph, k, type = "text") => <label style={{ display: "flex", flexDirection: "column", gap: 5 }}>
     <span style={{ fontSize: 12, fontWeight: 600, color: TXT2, letterSpacing: ".04em", textTransform: "uppercase" }}>{ph}</span>
@@ -1077,6 +1099,31 @@ function AuthScreen({ onLogin, sb }) {
     try { const { error } = await sb.supabase.auth.resend({ type: "signup", email: form.email.trim() }); if (error) throw error; setResent("ok"); }
     catch (e) { setResent(null); setMailMsg(/rate|seconds|limit/i.test(String(e?.message || e)) ? "Hai appena chiesto un'email: aspetta un minuto e riprova." : "Non sono riuscito a rimandare l'email. Riprova tra poco."); }
   };
+  // 15.16: chi ha scritto male l'indirizzo lo corregge da solo. L'iscrizione sbagliata viene annullata (così il nome torna libero)
+  // e rifatta uguale con l'indirizzo giusto. Esempio: maia@gmial.com → maia@gmail.com, stesso nome e stessa password.
+  const fixEmail = async () => {
+    const right = (newEmail || "").trim();
+    if (!sb?.isConfigured || busy) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(right)) { setMailMsg("Questo indirizzo non sembra completo: ricontrollalo."); return; }
+    if (right.toLowerCase() === form.email.trim().toLowerCase()) { setMailMsg("È lo stesso indirizzo di prima: correggilo, poi premi il tasto."); return; }
+    setBusy(true); setMailMsg(null);
+    let old = null, discarded = false;
+    try {
+      try { old = await sb.callServer("bw_discard_signup", { p_email: form.email, p_password: form.password }); discarded = !!old; if (!old) throw new Error("iscrizione non trovata"); }
+      catch (e) { if (!e.missing) throw e; }   // senza lo script sul server si prova lo stesso con una nuova iscrizione
+      const bee = { name: old?.name || form.name || "Utente Bee", city: old?.city || form.city || "" };
+      setForm(f => ({ ...f, ...bee }));
+      await sb.registerEmail({ email: right, password: form.password, name: bee.name, city: bee.city || null });
+      setForm(f => ({ ...f, email: right })); setNewEmail(null); setResent(null);
+      setMailMsg("Indirizzo corretto: ti abbiamo mandato una nuova email.");
+    } catch (e) {
+      const m = String(e?.message || e);
+      if (discarded) {   // la vecchia iscrizione non c'è più: si riparte dal modulo, già compilato con l'indirizzo giusto
+        setForm(f => ({ ...f, email: right })); setNewEmail(null); setMode("register"); setView("email");
+        setAuthErr(/rate|seconds|limit/i.test(m) ? "Troppe richieste: aspetta un minuto e premi di nuovo Entra." : /già/.test(m) ? m : "L'indirizzo è corretto ma l'email non è partita: premi di nuovo Entra.");
+      } else setMailMsg(/fetch|network/i.test(m) ? "Connessione assente: controlla la rete e riprova." : /già/.test(m) ? m : "Non riesco a correggerlo da qui: scrivi a support@beeweat.com.");
+    } finally { setBusy(false); }
+  };
   const enterAfterConfirm = async () => {
     if (!sb?.isConfigured || busy) return;
     setBusy(true); setMailMsg(null);
@@ -1099,10 +1146,16 @@ function AuthScreen({ onLogin, sb }) {
         <button onClick={openMail} style={{ width: "100%", marginTop: 18, padding: 15, minHeight: 50, borderRadius: 14, border: "none", cursor: "pointer", background: HONEY, color: INK, fontWeight: 700, fontSize: 15.5, fontFamily: "'Inter',sans-serif" }}>Apri la posta</button>
         {mailMsg && <div role="status" style={{ fontSize: 13, color: HONEY2, fontWeight: 600, lineHeight: 1.45, marginTop: 10 }}>{mailMsg}</div>}
         <button onClick={enterAfterConfirm} disabled={busy} style={{ width: "100%", marginTop: 10, padding: 14, minHeight: 48, borderRadius: 14, border: `1.5px solid ${HONEY}`, cursor: "pointer", background: "transparent", color: HONEY2, fontWeight: 700, fontSize: 14.5, fontFamily: "'Inter',sans-serif" }}>{busy ? "Attendere…" : "Ho confermato: entra"}</button>
+        {newEmail !== null && <div style={{ marginTop: 14, textAlign: "left" }}>
+          <label style={{ fontSize: 13, color: TXT2, fontWeight: 600 }}>L'indirizzo giusto
+            <input type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus value={newEmail} onChange={e => setNewEmail(e.target.value)} onKeyDown={e => { if (e.key === "Enter") fixEmail(); }} style={{ width: "100%", marginTop: 6, background: NIGHT3, border: `1.5px solid ${LINE}`, borderRadius: 12, padding: "12px 14px", color: TXT, fontSize: 16 }} /></label>
+          <button onClick={fixEmail} disabled={busy} style={{ width: "100%", marginTop: 8, padding: 12, minHeight: 46, borderRadius: 12, border: "none", cursor: "pointer", background: NIGHT3, color: TXT, fontWeight: 700, fontSize: 14, fontFamily: "'Inter',sans-serif" }}>{busy ? "Attendere…" : "Correggi e rimanda l'email"}</button>
+        </div>}
         <div style={{ fontSize: 12.5, color: TXT2, lineHeight: 1.5, marginTop: 16 }}>Non la trovi? Guarda nello spam o nella posta indesiderata.</div>
         <div style={{ display: "flex", justifyContent: "center", gap: 18, marginTop: 10, flexWrap: "wrap" }}>
           <button onClick={resendMail} style={{ background: "none", border: "none", minHeight: 44, color: TXT, fontWeight: 600, fontSize: 13, textDecoration: "underline", cursor: "pointer", fontFamily: "'Inter',sans-serif" }}>{resent === "ok" ? "Email rimandata ✓" : resent === "wait" ? "Invio…" : "Rimanda l'email"}</button>
-          <button onClick={() => { setView("email"); setMode("login"); setMailMsg(null); }} style={{ background: "none", border: "none", minHeight: 44, color: TXT2, fontWeight: 600, fontSize: 13, textDecoration: "underline", cursor: "pointer", fontFamily: "'Inter',sans-serif" }}>Torna all'accesso</button>
+          <button onClick={() => { setNewEmail(newEmail === null ? form.email : null); setMailMsg(null); }} aria-expanded={newEmail !== null} style={{ background: "none", border: "none", minHeight: 44, color: TXT, fontWeight: 600, fontSize: 13, textDecoration: "underline", cursor: "pointer", fontFamily: "'Inter',sans-serif" }}>Ho sbagliato indirizzo</button>
+          <button onClick={() => { setView("email"); setMode("login"); setMailMsg(null); setNewEmail(null); }} style={{ background: "none", border: "none", minHeight: 44, color: TXT2, fontWeight: 600, fontSize: 13, textDecoration: "underline", cursor: "pointer", fontFamily: "'Inter',sans-serif" }}>Torna all'accesso</button>
         </div>
       </div>
     </div>
@@ -1849,6 +1902,7 @@ function PostCardInner({ post, onStar, onChat, onOpenUser, isFollowing, onFollow
 function failAlert(title, err, hint) {
   const detail = (err && (err.message || (typeof err === "string" ? err : JSON.stringify(err)))) || "";
   try { console.warn(title, err); } catch (_) {}
+  reportProblem("avviso", title, detail);   // 15.16: gli amministratori lo vedono in Area riservata → Sistema
   const msg = `${title}.\n${hint || "Riprova tra poco."}`;
   if (!detail || !navigator.clipboard?.writeText) { alert(msg); return; }
   if (confirm(msg + "\n\nCopiare i dettagli tecnici per l'assistenza?")) navigator.clipboard.writeText(`Beeweat ${APP_VERSION} — ${title}\n${detail}`).catch(() => {});
@@ -4923,7 +4977,7 @@ function AppInner() {
   useEffect(() => {
     import("./beeweat-supabase.js")
       .then(async m => {
-        setSb(m); if (!m.isConfigured) return;
+        setSb(m); health.server = m; if (!m.isConfigured) return;
         // 14.46: la sessione è già sul telefono: si entra subito col profilo salvato, il server aggiorna dopo (anche senza rete non si esce)
         let session = null; try { session = (await m.supabase.auth.getSession()).data?.session || null; } catch (_) {}
         if (session) { try { const c = JSON.parse(localStorage.getItem("bw_profile") || "null"); if (c?.name) setUser(u => u || { ...c, mine: true }); } catch (_) {} }
@@ -5499,6 +5553,7 @@ function AppInner() {
   // 14.56: rientro nell'app → feed sul cielo più recente (non mentre si scatta: la fotocamera del telefono "nasconde" l'app)
   const [feedHome, setFeedHome] = useState(0);
   const stateRef = useRef({ overlay, tab }); stateRef.current = { overlay, tab };
+  health.screen = typeof overlay === "string" ? overlay : overlay ? Object.keys(overlay)[0] : tab;   // 15.16: es. «feed», «post», «chat»: dove nasce un eventuale problema
   useEffect(() => {
     let hiddenAt = 0;
     const onVis = () => {
@@ -5967,8 +6022,21 @@ function AppInner() {
   useEffect(() => { if (sb?.isConfigured && sb.getUserCount) sb.getUserCount().then(setUserCount).catch(() => {}); }, [sb, user]);
   useEffect(() => {   // presence: solo gli admin ne hanno bisogno, ma tutti "segnano presenza" (leggero)
     if (!sb?.isConfigured || !myUid || !sb.subscribePresence) return;
-    let unsub = null; sb.subscribePresence(myUid, setOnlineCount).then(u => { unsub = u; }).catch(() => {});
+    let unsub = null; sb.subscribePresence(myUid, n => setOnlineCount(n)).then(u => { unsub = u; }).catch(() => {});
     return () => { if (unsub) unsub(); };
+  }, [sb, myUid]);
+  useEffect(() => {   // 15.16: «sono qui»: ultimo ingresso, versione e tipo di telefono, per l'assistenza. All'ingresso e poi ogni 10 minuti, solo con l'app davanti
+    if (!sb?.isConfigured || !myUid) return;
+    let last = 0;
+    const hello = () => {
+      if (document.hidden || Date.now() - last < 10 * 60000) return;
+      last = Date.now();
+      const installed = isNativeApp() || !!window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+      let push = false; try { push = !!localStorage.getItem("bw_devtok") || (typeof Notification !== "undefined" && Notification.permission === "granted"); } catch (_) {}
+      sb.callServer("bw_say_hello", { p_version: APP_VERSION, p_platform: platformName(), p_installed: installed, p_push: push }).catch(() => {});
+    };
+    hello(); const iv = setInterval(hello, 60000); document.addEventListener("visibilitychange", hello);
+    return () => { clearInterval(iv); document.removeEventListener("visibilitychange", hello); };
   }, [sb, myUid]);
   const [myPostCount, setMyPostCount] = useState(null);   // i miei post vivi, contati dal database
   const [archive, setArchive] = useState({ posts: null, loading: false });   // lo storico dei miei reel
@@ -6709,8 +6777,8 @@ function AppInner() {
       <div style={{ minHeight: "100%", background: BODY, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 28, textAlign: "center" }}>
         <div style={{ fontSize: 52, marginBottom: 14 }}>🚫</div>
         <div style={{ fontFamily: "'Inter',sans-serif", fontWeight: 700, fontSize: 21, color: TXT, marginBottom: 10 }}>Account sospeso</div>
-        <div style={{ fontSize: 15, color: TXT, lineHeight: 1.5, marginBottom: 8 }}>{banInfo.reason || "Il tuo account è stato temporaneamente sospeso."}</div>
-        <div style={{ fontSize: 13, color: TXT2, marginBottom: 24 }}>Fino al {new Date(banInfo.until).toLocaleDateString(LOCALE(), { day: "2-digit", month: "long", year: "numeric" })}</div>
+        <div style={{ fontSize: 15, color: TXT, lineHeight: 1.5, marginBottom: 8 }}>{banInfo.reason || (new Date(banInfo.until).getFullYear() > 2900 ? "Il tuo account è stato sospeso dagli amministratori." : "Il tuo account è stato temporaneamente sospeso.")}</div>
+        <div style={{ fontSize: 13, color: TXT2, marginBottom: 24 }}>{new Date(banInfo.until).getFullYear() > 2900 ? "Fino a nuova decisione degli amministratori" : <>Fino al {new Date(banInfo.until).toLocaleDateString(LOCALE(), { day: "2-digit", month: "long", year: "numeric" })}</>}</div>
         <button onClick={() => { if (sb?.isConfigured) sb.logout().catch(() => {}); setUser(null); setBanInfo(null); }} style={{ padding: "12px 28px", borderRadius: 12, border: `1.5px solid ${LINE}`, background: CARD, color: TXT, fontWeight: 600, cursor: "pointer", fontFamily: "'Inter',sans-serif" }}>Esci</button>
       </div>
     </Frame>
@@ -7029,6 +7097,7 @@ function UpdateBanner() {
 class BeeBoundary extends React.Component {
   constructor(p) { super(p); this.state = { err: null }; }
   static getDerivedStateFromError(e) { return { err: e }; }
+  componentDidCatch(e) { reportProblem("blocco", String(e?.message || e).slice(0, 150), e?.stack || e); }   // 15.16: la schermata d'errore si segnala da sola
   render() {
     if (this.state.err) return (
       <div style={{ minHeight: "100vh", background: NIGHT3, display: "flex", alignItems: "center", justifyContent: "center", padding: 24, fontFamily: "'Inter',sans-serif" }}>

@@ -4,8 +4,40 @@ Aggiornato il 1 gennaio 2027. Da aggiornare a ogni versione.
 
 | | Versione | Dove |
 |---|---|---|
-| Online (ramo `main`) | 15.15 | app.beeweat.com |
-| Precedente, per tornare indietro | 15.14 | commit `afa40e3` |
+| Online (ramo `main`) | 15.16 | app.beeweat.com |
+| Precedente, per tornare indietro | 15.15 | commit `0e2a683` |
+
+## Novità della 15.16
+
+L'area amministratori diventa il posto da cui si aiutano le api e si controlla il sistema. Istruzioni ed esempi: `MANUALE-AREA-AMMINISTRATORI.md`.
+
+- **Online**: chi c'è adesso, telefono, versione, problemi.
+- **Assistenza**: chat divise in da rispondere, in corso e risolte; appunti, risposte pronte, dati del telefono.
+- **Sistema**: controllo di 10 servizi ed errori che le api incontrano, segnalati da soli.
+- **Api**: approvazione di chi è fermo alla conferma dell'email; ban fino a quando un amministratore preme «Riabilita». Nessuno può bannare se stesso.
+- **Iscrizione**: «Ho sbagliato indirizzo» nella pagina di conferma: l'ape lo corregge da sola e riceve una nuova email, con lo stesso nome.
+- **Commenti**: ricerca ed eliminazione dei messaggi pubblici.
+- **Cieli**: fino a 1000, prima 300. Da cieli ed eventi si può scrivere all'autore.
+- Da telefono il menu laterale ora si nasconde: prima schiacciava la pagina.
+- **Sito**: corona «Area amministratori», visibile solo a loro.
+
+**Passi:**
+
+1. ~~Supabase → SQL Editor → `sql/beeweat-15.16-assistenza.sql`~~ Fatto il 1 gennaio 2027: `esito: ok`, `ban_sul_server: true`. **Da rilanciare una volta**: lo script ora contiene anche «Ho sbagliato indirizzo»
+2. ~~App: inviare la cartella `app` su `main`~~ Fatto il 1 gennaio 2027
+3. Sito: caricare `sito/index.html` su Serverplan con `pubblica-sito.bat` (sul computer, fuori dal repository: contiene la password)
+
+L'ordine non è rischioso: senza script l'app funziona e il pannello dice che cosa manca.
+
+**Provato:** 45 prove dello script su un database Postgres locale, 7 della segnalazione errori, tutte le pagine del pannello con dati finti (computer e telefono). **Da provare con dati veri:**
+
+- [x] Script del database: `ok`, `true`
+- [ ] Aprire l'app con un'ape: compare in Online con versione e telefono
+- [ ] Approvare un'ape ferma: entra con la sua password
+- [ ] Iscriversi con un indirizzo sbagliato, toccare «Ho sbagliato indirizzo»: l'email arriva a quello giusto
+- [ ] Bannare un'ape di prova: non può pubblicare né scrivere; riabilitarla: rientra
+- [ ] Eliminare un commento di prova
+- [ ] Sul sito la corona si vede da amministratore e non da ape normale
 
 ## Novità della 15.15
 
@@ -100,6 +132,9 @@ Per tornare indietro: Vercel → Deployments → la pubblicazione precedente →
 ## Da fare
 
 - [ ] Provare la 15.15 sul telefono (cinque prove qui sopra)
+- [ ] Rilanciare lo script SQL, caricare il sito e fare le prove della 15.16
+- [ ] Email di conferma: cercare un'ape rimasta fuori in Supabase → Logs → Auth e in cPanel → Track Delivery (vedi manuale)
+- [ ] Informativa privacy: valutare se citare la segnalazione automatica degli errori (conservata 90 giorni). L'informativa promette 15 giorni di preavviso per le modifiche rilevanti
 - [ ] Pubblicare la nuova Bee-Eye su Supabase, se non è già stato fatto
 - [ ] Aggiungere al repository gli script SQL citati in `LEGGIMI.md`
 - [ ] Aggiornare `LEGGIMI.md` (fermo alla 14.68) e `README.md`
