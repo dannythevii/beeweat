@@ -4,12 +4,28 @@ Aggiornato il 1 gennaio 2027. Da aggiornare a ogni versione.
 
 | | Versione | Dove |
 |---|---|---|
-| Online (ramo `main`) | 15.20 | app.beeweat.com |
-| Precedente, per tornare indietro | 15.19 | commit `e84814a` |
+| Online (ramo `main`) | 15.21 | app.beeweat.com |
+| Precedente, per tornare indietro | 15.20 | commit `c8e6536` |
+
+## Novità della 15.21
+
+Pubblicata il 1 gennaio 2027.
+
+- **Informativa sulla privacy**: aggiunta la manutenzione a distanza ai punti 2, 3, 6, 9, 10 e 11, in italiano e in inglese. Dice che non sarà attiva prima del 20 gennaio 2027, per rispettare i 15 giorni di preavviso. Queste righe non sono ancora state lette dal legale.
+- **Dati della manutenzione**: si cancellano 1 giorno dopo la fine del permesso (prima 30 giorni). Lo fa lo script, non ancora lanciato: se ne avevi una copia, usa quella nuova.
+- App e sito dicono la stessa cosa, parola per parola (confronto automatico). Script: 54 prove riuscite.
+
+Per accendere la manutenzione, nell'ordine:
+
+- [ ] Caricare sul sito `privacy/index.html` con `pubblica-sito.bat`, scelta 3
+- [ ] Avvisare le api con il Megafono, entro il 5 gennaio 2027. Se l'avviso parte dopo, spostare la data nell'informativa
+- [ ] Far leggere il testo a chi cura la privacy
+- [ ] **Non prima del 20 gennaio 2027:** lanciare `sql/beeweat-15.20-controllo.sql` in Supabase; deve rispondere `ok`
+- [ ] Provare con un'ape di prova, da Android e da iPhone
 
 ## Novità della 15.20
 
-Pubblicata il 1 gennaio 2027. Corregge la chat sui telefoni stretti e contiene la manutenzione a distanza, **ancora spenta**: si accende lanciando `sql/beeweat-15.20-controllo.sql`, da non lanciare finché l'informativa sulla privacy non è pronta.
+Pubblicata il 1 gennaio 2027. Corregge la chat sui telefoni stretti e contiene la manutenzione a distanza, **ancora spenta**: si accende lanciando `sql/beeweat-15.20-controllo.sql`, da non lanciare prima del 20 gennaio 2027.
 
 Manutenzione a distanza delle app, solo con il permesso dell'ape:
 
@@ -21,11 +37,7 @@ Manutenzione a distanza delle app, solo con il permesso dell'ape:
 
 **Provato** in locale: 49 prove dello script; app e pannello sullo stesso database di prova, nei due versi, con rifiuto, interruzione, zaino pieno, ape che scrive, italiano e inglese. **Non provato:** telefoni veri, notifiche con il permesso concesso, passaggio vero da una versione all'altra, database vero.
 
-Prima di accendere la manutenzione, nell'ordine:
-
-- [ ] Aggiornare l'informativa sulla privacy (app e sito), con i 15 giorni di preavviso che promette. Farla leggere a chi la cura. Traccia: «Se lo autorizzi, per un'ora gli amministratori ricevono dati tecnici sull'app (versione, sistema, browser, rete, permessi, spazio libero, numero di cieli in attesa, ultimi errori) e possono eseguire interventi tecnici sull'app. Puoi interrompere in ogni momento. Dati e registro degli interventi si cancellano dopo 30 giorni.»
-- [ ] Lanciare `sql/beeweat-15.20-controllo.sql` in Supabase: deve rispondere `ok`
-- [ ] Provare con un'ape di prova, da Android e da iPhone
+I passi per accenderla sono nella 15.21.
 
 **Chat sui telefoni stretti, corretta:** sotto i 390 punti di larghezza la testata usciva in alto e ai lati restavano due strisce vuote. La cornice dell'app (`Frame` in `beeweat.jsx`) veniva rimpicciolita, ma occupava ancora lo spazio originale; ora i margini pareggiano i conti. Misurata a 320, 360, 375, 390, 430 e 1024 punti, e con lo spazio ridotto come a tastiera aperta. 
 - [ ] Riguardare la chat su un telefono vero, con la tastiera aperta

@@ -13,8 +13,9 @@
 --
 -- I comandi sono solo cinque, scritti qui sotto: nessuno può leggere messaggi, foto o password, né agire a nome dell'ape.
 -- È il server a far rispettare l'ora: senza permesso valido un comando non entra e uno già in coda non viene consegnato.
--- Una richiesta senza risposta scade dopo 7 giorni. Richieste, rapporti e comandi si cancellano dopo 30 giorni,
--- al primo uso da parte di chiunque. Del rapporto il server tiene solo le dieci voci elencate in bw_answer_checkup.
+-- Una richiesta senza risposta scade dopo 7 giorni. Tutto (richiesta, rapporto, comandi) si cancella 1 giorno dopo la fine:
+-- del permesso, del rifiuto o della scadenza. Esempio: permesso finito alle 13:50 di lunedì → sparisce dalle 13:50 di martedì.
+-- La pulizia la fa la prima app, o il primo amministratore, che interroga il server. Del rapporto il server tiene solo le dieci voci elencate in bw_answer_checkup.
 -- ============================================================================
 
 create table if not exists public.bw_checkups (
@@ -71,7 +72,7 @@ create or replace function public.bw_my_checkup() returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
 begin
   if auth.uid() is null then return null; end if;
-  delete from bw_checkups where asked_at < now() - interval '30 days';
+  delete from bw_checkups where coalesce(until, answered_at, asked_at + interval '7 days') < now() - interval '1 day';
   return jsonb_build_object(
     'request', (select jsonb_build_object('id', c.id, 'by', coalesce(p.name, 'Un amministratore')) from bw_checkups c left join profiles p on p.id = c.asked_by
                  where c.user_id = auth.uid() and c.status = 'chiesto' and c.asked_at > now() - interval '7 days'),
@@ -133,7 +134,7 @@ create or replace function public.bw_admin_checkups(p_user uuid) returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
 begin
   perform bw_require_admin();
-  delete from bw_checkups where asked_at < now() - interval '30 days';
+  delete from bw_checkups where coalesce(until, answered_at, asked_at + interval '7 days') < now() - interval '1 day';
   return coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'chiesto_da', coalesce(p.name, '—'), 'chiesto_il', c.asked_at, 'risposto_il', c.answered_at, 'dall_ape', c.by_bee,
                      'rapporto', c.report, 'rapporto_il', c.report_at, 'fine', c.until, 'attivo', coalesce(c.until > now(), false),
                      'comandi', (select coalesce(jsonb_agg(jsonb_build_object('comando', r.command, 'da', coalesce(a.name, '—'), 'chiesto_il', r.asked_at, 'fatto_il', r.done_at, 'esito', r.result) order by r.id desc), '[]'::jsonb)

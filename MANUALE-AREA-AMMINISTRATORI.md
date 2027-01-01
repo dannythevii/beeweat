@@ -84,7 +84,7 @@ Gli **appunti** sopra la chat li vedono solo gli amministratori.
 
 ### Fare manutenzione sull'app di un'ape
 
-*Ancora spenta. Si accende lanciando `sql/beeweat-15.20-controllo.sql`, come l'altro script, ma solo dopo aver aggiornato l'informativa sulla privacy. Nel frattempo in Assistenza compare l'avviso che lo script manca: è normale.*
+*Ancora spenta. Si accende lanciando `sql/beeweat-15.20-controllo.sql`, come l'altro script, ma non prima del 20 gennaio 2027: è la data scritta nell'informativa sulla privacy. Nel frattempo in Assistenza compare l'avviso che lo script manca: è normale.*
 
 Serve il permesso dell'ape, che vale **un'ora**. Ci sono due modi per averlo:
 
@@ -155,7 +155,7 @@ Se risulta consegnata ma l'ape non la vede, è nello spam. Il server è condivis
 | Ultimo ingresso, versione, tipo di telefono, notifiche sì/no | Solo l'ultimo, finché esiste l'account |
 | Errori: titolo, dettaglio tecnico, versione, telefono, schermata | 90 giorni |
 | Stato dell'assistenza e appunti | Finché esiste l'account |
-| Manutenzione: rapporto tecnico, comandi, chi li ha dati ed esito | 30 giorni |
+| Manutenzione: rapporto tecnico, comandi, chi li ha dati ed esito | 1 giorno dopo la fine del permesso |
 
 L'app non aggiunge agli errori testi dei messaggi, foto o posizione, e nasconde gli indirizzi email. Tutto si cancella con l'account.
 
