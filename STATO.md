@@ -23,9 +23,9 @@ L'area amministratori diventa il posto da cui si aiutano le api e si controlla i
 
 **Passi:**
 
-1. ~~Supabase → SQL Editor → `sql/beeweat-15.16-assistenza.sql`~~ Fatto il 1 gennaio 2027: `esito: ok`, `ban_sul_server: true`. **Da rilanciare una volta**: lo script ora contiene anche «Ho sbagliato indirizzo»
+1. ~~Supabase → SQL Editor → `sql/beeweat-15.16-assistenza.sql`~~ Fatto il 1 gennaio 2027: `esito: ok`, `ban_sul_server: true`. Rilanciato lo stesso giorno con «Ho sbagliato indirizzo»: `ok`, `true`
 2. ~~App: inviare la cartella `app` su `main`~~ Fatto il 1 gennaio 2027
-3. Sito: caricare `sito/index.html` su Serverplan con `pubblica-sito.bat` (sul computer, fuori dal repository: contiene la password)
+3. ~~Sito: caricare `sito/index.html` su Serverplan~~ Fatto il 1 gennaio 2027
 
 L'ordine non è rischioso: senza script l'app funziona e il pannello dice che cosa manca.
 
@@ -127,12 +127,22 @@ npm run dev
    Poi fotografare un cielo grigio e guardare Supabase → Edge Functions → `bee-eye` → Invocations: deve comparire 200.
 2. **Sito.** Unire il ramo in `main` dopo l'approvazione dei coautori: Vercel pubblica da solo. L'app Android carica il sito, quindi non serve una nuova versione sullo store.
 
+3. **beeweat.com.** Non è su GitHub: si carica con `pubblica-sito.bat`, sul computer. Contiene la password FTP, quindi non va mai nel repository.
+
+   | Scelta | Che cosa fa |
+   |---|---|
+   | 1 | Carica solo `index.html` |
+   | 2 | Rimette online l'ultima `index.html` salvata |
+   | 3 | Confronta il sito, mostra i file diversi e carica quelli indicati, per esempio `1,3` |
+
+   Ogni file sostituito viene prima salvato in `copie-sito`. La scelta 3 guarda `index.html`, immagini, video e script della cartella principale, più `assistenza`, `elimina-account`, `privacy` e `termini`. Non tocca le altre cartelle, e non cancella nulla dal server.
+
 Per tornare indietro: Vercel → Deployments → la pubblicazione precedente → Instant Rollback.
 
 ## Da fare
 
 - [ ] Provare la 15.15 sul telefono (cinque prove qui sopra)
-- [ ] Rilanciare lo script SQL, caricare il sito e fare le prove della 15.16
+- [ ] Fare le prove della 15.16
 - [ ] Email di conferma: cercare un'ape rimasta fuori in Supabase → Logs → Auth e in cPanel → Track Delivery (vedi manuale)
 - [ ] Informativa privacy: valutare se citare la segnalazione automatica degli errori (conservata 90 giorni). L'informativa promette 15 giorni di preavviso per le modifiche rilevanti
 - [ ] Pubblicare la nuova Bee-Eye su Supabase, se non è già stato fatto

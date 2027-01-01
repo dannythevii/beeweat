@@ -16,7 +16,7 @@ Va lanciato una volta sola. Si può ripetere senza danni: non cambia i dati esis
 
 1. Supabase → **SQL Editor** → nuova query
 2. Incollare tutto il contenuto di `sql/beeweat-15.16-assistenza.sql` → **Run**
-3. In fondo deve comparire `esito: ok`. La colonna accanto, `ban_sul_server`, è spiegata in «Bannare un'ape». Lanciato il 1 gennaio 2027: `ok`, `true`; **da rilanciare** dopo l'aggiunta di «Ho sbagliato indirizzo».
+3. In fondo deve comparire `esito: ok`. La colonna accanto, `ban_sul_server`, è spiegata in «Bannare un'ape». Lanciato il 1 gennaio 2027: `ok`, `true`, anche dopo l'aggiunta di «Ho sbagliato indirizzo».
 
 Senza lo script il pannello si apre lo stesso e, dove manca qualcosa, lo dice.
 
