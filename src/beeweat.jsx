@@ -6,7 +6,7 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "15.18";
+const APP_VERSION = "15.19";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 // 15.09: l'app Android (guscio Capacitor): lì lo schermo passa sotto i tasti di sistema

@@ -1,6 +1,6 @@
 # Manuale dell'area amministratori
 
-Versione 15.18. È la pagina da cui gli amministratori vedono chi è online, aiutano le api, gestiscono i contenuti e controllano che tutto funzioni.
+Versione 15.19. È la pagina da cui gli amministratori vedono chi è online, aiutano le api, gestiscono i contenuti e controllano che tutto funzioni.
 
 ## Come si entra
 
@@ -34,7 +34,9 @@ Senza lo script il pannello si apre lo stesso e, dove manca qualcosa, lo dice.
 | Eventi | Correggere o eliminare un evento |
 | Segnalazioni | Quello che le api hanno segnalato |
 | Megafono | Un avviso a tutte le api |
-| Amministratori | Chi amministra e gli inviti |
+| Amministratori | Chi amministra, chi nominare e gli inviti |
+
+**← Torna all'app**, in alto, riporta all'app classica da ogni pagina. **Esci** invece chiude l'accesso, anche nell'app.
 
 I numeri gialli nel menu sono le cose che aspettano: risposte, errori, iscrizioni, segnalazioni.
 
@@ -59,6 +61,16 @@ Per farla rientrare: **Riabilita**. I suoi cieli e i suoi messaggi non vengono c
 Un'ape bannata potrebbe iscriversi di nuovo con un'altra email.
 
 Lo script ha risposto `ban_sul_server: true`: nel database c'è già una regola che riguarda le api sospese, non solo nell'app.
+
+### Rendere un'ape amministratore
+
+Esempio: Maia deve aiutarti a gestire l'alveare.
+
+1. **Api** → cerca «Maia» → **Scheda** → **Rendi amministratore**.
+2. Scegli quando: **Subito**, oppure **Solo se accetta la proposta nell'app**.
+3. **Nomina**. Maia riapre l'app e trova «Area riservata» nel Profilo.
+
+Un amministratore vede le email delle api, può bannare, eliminare e nominare altri amministratori, e può togliere il ruolo anche a te: scegli solo persone di fiducia. Per tornare indietro, nella stessa scheda c'è **Togli admin**.
 
 ### Un'ape chiede aiuto
 Maia scrive «non mi parte la foto».
@@ -150,6 +162,8 @@ L'app non aggiunge agli errori testi dei messaggi, foto o posizione, e nasconde 
 | `Support` | `admin.jsx` | Pagina Assistenza |
 | `Comments` | `admin.jsx` | Pagina Commenti |
 | `System` | `admin.jsx` | Pagina Sistema; i controlli sono nell'elenco `CHECKS` |
+| `BackToApp` | `admin.jsx` | Il tasto «Torna all'app» |
+| `Promote` | `admin.jsx` | Finestra «Rendi amministratore», subito o con proposta |
 | `isOld` | `admin.jsx` | Dice se una versione è vecchia: `isOld("15.9", "15.16")` → vero |
 | `banEnd` | `admin.jsx` | Data di fine di una sospensione: `banEnd(7)`; `banEnd(0)` è il ban |
 | `banText` | `admin.jsx` | La scritta accanto all'ape: «bannata» o «sospesa fino al…» |

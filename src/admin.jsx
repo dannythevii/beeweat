@@ -37,7 +37,7 @@ const CSS = `
   .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;align-items:start}
   .dot{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:${GREEN};border:2px solid ${NIGHT2}}
   .desk{display:grid;grid-template-columns:320px minmax(0,1fr);gap:14px;height:calc(100vh - 170px);min-height:440px} .desk .list{overflow:auto} .desk .talk{display:flex;flex-direction:column;min-height:0} .desk .back{display:none}
-  @media (max-width:820px){ .side{display:none!important} .top-nav{display:flex!important} main{padding:16px 14px!important}
+  @media (max-width:820px){ .side{display:none!important} .top-nav,.top-bar{display:flex!important} main{padding:16px 14px!important}
     .desk{grid-template-columns:minmax(0,1fr)} .desk .talk{display:none} .desk.chosen .list{display:none} .desk.chosen .talk{display:flex} .desk .back{display:inline-flex} }
 `;
 const fmt = d => { try { return new Date(d).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (_) { return String(d || ""); } };
@@ -98,6 +98,37 @@ function Confirm({ title, text, danger, label, onOk, onClose, children }) {
 }
 const Err = ({ e }) => e ? <div style={{ background: RED + "22", border: `1px solid ${RED}66`, color: "#FFB4B6", borderRadius: 12, padding: "10px 12px", margin: "10px 0", fontSize: 13 }}>{String(e?.message || e)}</div> : null;
 
+// Torna all'app. Se il pannello è stato aperto dall'app chiude questa scheda e si ritrova l'app dov'era; altrimenti apre l'app qui.
+const BackToApp = ({ className = "btn s", style }) => <a href="/" className={className} style={{ textDecoration: "none", ...style }} onClick={e => {
+  let fromApp = false; try { fromApp = !!window.opener && !window.opener.closed && window.opener.location.origin === location.origin; } catch (_) { /* aperto da un altro sito */ }
+  if (!fromApp) return;
+  e.preventDefault(); window.close(); setTimeout(() => { location.href = "/"; }, 400);   // se il telefono non lascia chiudere la scheda, l'app si apre qui
+}}>← Torna all'app</a>;
+
+// Nomina un amministratore, dalla tabella Api e dalla scheda dell'ape.
+//   «subito»   → ha il ruolo appena si conferma   ·   «proposta» → lo diventa solo se accetta nell'app
+// act(azione, messaggio) è quella della pagina: esegue, mostra il messaggio e ricarica i dati.
+function Promote({ p, act, onClose }) {
+  const [how, setHow] = useState("now");
+  const promote = async () => {
+    const open = (await sb.adminInvites()).filter(i => i.to_user === p.id && i.status === "pending");
+    if (how === "ask") {
+      if (open.length) throw new Error("questa ape ha già una proposta in attesa");
+      await sb.adminInvite(p.id);
+    } else {
+      await sb.adminSetAdmin(p.id, true);
+      if (!(await sb.getAdmins()).some(a => a.id === p.id)) throw new Error("il server non ha assegnato il ruolo: prova con la proposta");
+      for (const i of open) await sb.adminRevokeInvite(i.id).catch(() => {});   // la vecchia proposta non serve più
+    }
+    onClose();
+  };
+  return <Confirm title={`Rendi ${p.name} amministratore`} label={how === "now" ? "Nomina" : "Invia la proposta"} onClose={onClose}
+    text="Potrà fare tutto quello che fai tu: vedere le email delle api, bannarle o eliminarle, togliere cieli e nominare altri amministratori. Scegli solo persone di fiducia."
+    onOk={() => act(promote, how === "now" ? `${p.name} è amministratore: vedrà «Area riservata» nel Profilo riaprendo l'app` : "Proposta inviata")}>
+    <label className="muted" style={{ fontSize: 12 }}>Quando<select value={how} onChange={e => setHow(e.target.value)} style={{ width: "100%", marginTop: 4 }}><option value="now">Subito</option><option value="ask">Solo se accetta la proposta nell'app</option></select></label>
+  </Confirm>;
+}
+
 // ── accesso ───────────────────────────────────────────────────────────────────
 function Login({ onIn }) {
   const [email, setEmail] = useState(""), [pw, setPw] = useState(""), [err, setErr] = useState(null), [busy, setBusy] = useState(false);
@@ -111,6 +142,7 @@ function Login({ onIn }) {
       <input type="password" required value={pw} onChange={e => setPw(e.target.value)} style={{ width: "100%" }} autoComplete="current-password" />
       <Err e={err} />
       <button className="btn p" disabled={busy} style={{ width: "100%", justifyContent: "center", marginTop: 16, height: 42 }}>{busy ? "Entro…" : "Entra"}</button>
+      <div style={{ textAlign: "center", marginTop: 14 }}><BackToApp /></div>
     </form>
   </div>;
 }
@@ -235,7 +267,7 @@ function Stats({ days, setDays, profiles }) {
 // ── Scheda dell'ape: le stesse statistiche della Panoramica, per una sola ape ─────────────────
 function BeeCard({ id, me, toast, go, openChat, hive }) {
   const [p, setP] = useState(null), [st, setSt] = useState(null), [err, setErr] = useState(null), [days, setDays] = useState(30), [big, setBig] = useState(null);
-  const [edit, setEdit] = useState(null), [ban, setBan] = useState(null);
+  const [edit, setEdit] = useState(null), [ban, setBan] = useState(null), [promo, setPromo] = useState(false);
   const loadP = () => sb.adminProfiles().then(rows => setP(rows.find(x => x.id === id) || null)).catch(setErr);
   useEffect(() => { loadP(); }, [id]);
   useEffect(() => { setSt(null); sb.adminUserStats(id, days).then(setSt).catch(setErr); }, [id, days]);
@@ -264,7 +296,10 @@ function BeeCard({ id, me, toast, go, openChat, hive }) {
           <button className="btn s" onClick={() => openChat(p)}>Scrivi</button>
           <button className="btn s" onClick={() => setEdit({ ...p })}>Correggi</button>
           {banned ? <button className="btn s" onClick={() => act(() => sb.banUser(p.id, null, null), "Ape riabilitata: può rientrare subito")}>Riabilita</button> : p.id !== me.id && <button className="btn s" onClick={() => setBan({ days: 7, reason: "" })}>Sospendi o banna</button>}
+          {!p.is_admin && !banned && <button className="btn s" onClick={() => setPromo(true)}>Rendi amministratore</button>}
+          {p.is_admin && p.id !== me.id && <button className="btn s" onClick={() => { if (confirm(`Togliere il ruolo di amministratore a ${p.name}?`)) act(() => sb.adminSetAdmin(p.id, false), "Ruolo tolto"); }}>Togli admin</button>}
         </div>
+        {promo && <Promote p={p} act={act} onClose={() => setPromo(false)} />}
       </div>
       <div className="grid" style={{ marginTop: 14 }}>
         <div className="card kpi"><b>{st?.cieli_tot ?? "—"}</b><span>cieli in tutto{st?.primo ? ` · dal ${fmt(st.primo).slice(0, 8)}` : ""}</span></div>
@@ -403,7 +438,7 @@ function Bees({ me, toast, openChat, go, hive }) {
           <button className="btn s" onClick={() => openChat(p)}>Scrivi</button>{" "}
           <button className="btn s" onClick={() => setEdit({ ...p })}>Correggi</button>{" "}
           {banned ? <button className="btn s" onClick={() => act(() => sb.banUser(p.id, null, null), "Ape riabilitata: può rientrare subito")}>Riabilita</button> : p.id !== me.id && <button className="btn s" onClick={() => setBan({ p, days: 7, reason: "" })}>Sospendi o banna</button>}{" "}
-          {!p.is_admin && !pending.has(p.id) && <button className="btn s" onClick={() => setPromo(p)}>Rendi admin</button>}
+          {!p.is_admin && !banned && !waiting.some(w => w.id === p.id) && <button className="btn s" onClick={() => setPromo(p)}>Rendi amministratore</button>}
           {p.is_admin && p.id !== me.id && <button className="btn s" onClick={() => { if (confirm(`Togliere il ruolo di amministratore a ${p.name}?`)) act(() => sb.adminSetAdmin(p.id, false), "Ruolo tolto"); }}>Togli admin</button>}{" "}
           {p.id !== me.id && <button className="btn s d" onClick={() => setDel(p)}>Elimina</button>}
         </td>
@@ -419,7 +454,7 @@ function Bees({ me, toast, openChat, go, hive }) {
       <label className="muted" style={{ fontSize: 12 }}>Motivo (facoltativo)</label><input value={ban.reason} onChange={e => setBan({ ...ban, reason: e.target.value })} style={{ width: "100%", marginTop: 4 }} placeholder="Es. foto non meteo ripetute" />
     </Confirm>}
     {del && <Confirm title={`Elimina ${del.name}`} text="Elimina l'account, i cieli, i messaggi e tutto il resto. Non si torna indietro." label="Elimina definitivamente" danger onClose={() => setDel(null)} onOk={() => act(async () => { await sb.adminDeleteUser(del.id); setDel(null); }, "Ape eliminata")} />}
-    {promo && <Confirm title={`Proporre ${promo.name} come amministratore?`} text="L'ape riceverà la proposta nell'app e diventerà amministratore solo se accetta. Puoi ritirare l'invito finché non risponde." label="Invia la proposta" onClose={() => setPromo(null)} onOk={() => act(async () => { await sb.adminInvite(promo.id); setPromo(null); }, "Proposta inviata")} />}
+    {promo && <Promote p={promo} act={act} onClose={() => setPromo(null)} />}
     {invites.some(i => i.status === "pending") && <div className="card" style={{ padding: 14, marginTop: 14 }}><div style={{ fontWeight: 700, marginBottom: 6 }}>Inviti in attesa</div>{invites.filter(i => i.status === "pending").map(i => { const p = (rows || []).find(x => x.id === i.to_user); return <div key={i.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 0", borderTop: `1px solid ${LINE}` }}><span>{p?.name || i.to_user}</span><span className="muted" style={{ fontSize: 12 }}>· {fmt(i.created_at)}</span><button className="btn s" style={{ marginLeft: "auto" }} onClick={() => act(() => sb.adminRevokeInvite(i.id), "Invito ritirato")}>Ritira</button></div>; })}</div>}
   </>;
 }
@@ -774,12 +809,12 @@ function Megaphone({ toast }) {
 }
 
 // ── Amministratori ────────────────────────────────────────────────────────────
-function Admins({ me, toast }) {
+function Admins({ me, toast, go }) {
   const [rows, setRows] = useState([]), [inv, setInv] = useState([]);
   const load = () => { sb.getAdmins().then(setRows).catch(() => {}); sb.adminInvites().then(setInv).catch(() => {}); };
   useEffect(() => { load(); }, []);
   return <>
-    <H title="Amministratori" sub="Chi tiene in piedi l'alveare. Per aggiungerne uno: «Api» → «Rendi admin» → l'ape accetta nell'app." />
+    <H title="Amministratori" sub="Chi tiene in piedi l'alveare. Per aggiungerne uno: «Api», cerca l'ape, «Rendi amministratore»." right={<button className="btn p" onClick={() => go("bees")}>Aggiungi</button>} />
     <div className="card" style={{ maxWidth: 720 }}>{rows.map(p => <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", borderBottom: `1px solid ${LINE}` }}><Ava p={p} /><div style={{ flex: 1 }}><b>{p.name}</b>{p.id === me.id && <span className="muted"> (tu)</span>}<div className="muted" style={{ fontSize: 12 }}>{p.city || ""}</div></div>{p.id !== me.id && <button className="btn s" onClick={async () => { if (!confirm(`Togliere il ruolo a ${p.name}?`)) return; try { await sb.adminSetAdmin(p.id, false); toast("Ruolo tolto"); load(); } catch (e) { alert("Errore: " + (e?.message || e)); } }}>Togli ruolo</button>}</div>)}</div>
     <div className="card" style={{ maxWidth: 720, marginTop: 14, padding: 16 }}><div style={{ fontWeight: 700, marginBottom: 8 }}>Storico inviti</div>{inv.length === 0 ? <div className="muted">Nessun invito.</div> : inv.map(i => <div key={i.id} className="muted" style={{ fontSize: 13, padding: "6px 0", borderTop: `1px solid ${LINE}` }}>{fmt(i.created_at)} · <span className={"tag " + (i.status === "accepted" ? "g" : i.status === "pending" ? "h" : "")}>{{ pending: "in attesa", accepted: "accettato", declined: "rifiutato", revoked: "ritirato" }[i.status] || i.status}</span>{i.answered_at && ` · risposta ${fmt(i.answered_at)}`}</div>)}</div>
   </>;
@@ -828,18 +863,19 @@ function Admin() {
   const openChat = p => { setChatWith(p); setView("help"); };
   if (state === "loading") return <><style>{CSS}</style><div className="muted" style={{ padding: 40 }}>Un attimo…</div></>;
   if (state === "login") return <><style>{CSS}</style><Login onIn={check} /></>;
-  if (state === "denied") return <><style>{CSS}</style><div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}><div className="card" style={{ padding: 26, maxWidth: 420, textAlign: "center" }}><Hex /><div style={{ fontWeight: 700, fontSize: 18, marginTop: 10 }}>Area riservata</div><div className="muted" style={{ marginTop: 6, lineHeight: 1.5 }}>Ciao {me?.name}: questo cruscotto è solo per gli amministratori dell'alveare.</div><button className="btn" style={{ marginTop: 16 }} onClick={async () => { await sb.logout(); setState("login"); }}>Esci</button></div></div></>;
-  const page = { home: <Overview me={me} go={go} hive={hive} />, online: <Online me={me} hive={hive} openChat={openChat} go={go} />, talk: <Comments toast={showToast} openChat={openChat} />, system: <System hive={hive} toast={showToast} go={go} openChat={openChat} />, bees: <Bees me={me} toast={showToast} openChat={openChat} go={go} hive={hive} />, reels: <Reels toast={showToast} openChat={openChat} />, help: <Support me={me} toast={showToast} initial={chatWith} onConsumed={() => setChatWith(null)} hive={hive} go={go} />, flags: <Flags toast={showToast} />, events: <Events toast={showToast} openChat={openChat} />, mega: <Megaphone toast={showToast} />, admins: <Admins me={me} toast={showToast} /> }[view] || (view.startsWith("bee/") ? <BeeCard id={view.slice(4)} me={me} toast={showToast} go={go} openChat={openChat} hive={hive} /> : <Overview me={me} go={go} hive={hive} />);
+  if (state === "denied") return <><style>{CSS}</style><div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}><div className="card" style={{ padding: 26, maxWidth: 420, textAlign: "center" }}><Hex /><div style={{ fontWeight: 700, fontSize: 18, marginTop: 10 }}>Area riservata</div><div className="muted" style={{ marginTop: 6, lineHeight: 1.5 }}>Ciao {me?.name}: questo cruscotto è solo per gli amministratori dell'alveare.</div><button className="btn" style={{ marginTop: 16 }} onClick={async () => { await sb.logout(); setState("login"); }}>Esci</button> <BackToApp className="btn" style={{ marginTop: 16 }} /></div></div></>;
+  const page = { home: <Overview me={me} go={go} hive={hive} />, online: <Online me={me} hive={hive} openChat={openChat} go={go} />, talk: <Comments toast={showToast} openChat={openChat} />, system: <System hive={hive} toast={showToast} go={go} openChat={openChat} />, bees: <Bees me={me} toast={showToast} openChat={openChat} go={go} hive={hive} />, reels: <Reels toast={showToast} openChat={openChat} />, help: <Support me={me} toast={showToast} initial={chatWith} onConsumed={() => setChatWith(null)} hive={hive} go={go} />, flags: <Flags toast={showToast} />, events: <Events toast={showToast} openChat={openChat} />, mega: <Megaphone toast={showToast} />, admins: <Admins go={go} me={me} toast={showToast} /> }[view] || (view.startsWith("bee/") ? <BeeCard id={view.slice(4)} me={me} toast={showToast} go={go} openChat={openChat} hive={hive} /> : <Overview me={me} go={go} hive={hive} />);
   return <>
     <style>{CSS}</style>
     <div style={{ display: "flex", minHeight: "100vh" }}>
-      <aside className="side" style={{ width: 230, flexShrink: 0, borderRight: `1px solid ${LINE}`, padding: 16, display: "flex", flexDirection: "column", gap: 4, position: "sticky", top: 0, height: "100vh" }}>
+      <aside className="side" style={{ width: 230, flexShrink: 0, borderRight: `1px solid ${LINE}`, padding: 16, display: "flex", flexDirection: "column", gap: 4, position: "sticky", top: 0, height: "100vh", overflowY: "auto" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 8px 16px" }}><Hex /><div><div style={{ fontWeight: 700 }}>Beeweat</div><div className="muted" style={{ fontSize: 11.5 }}>Area riservata{opened && ` · ${opened}`}</div></div></div>
+        <BackToApp style={{ justifyContent: "center", marginBottom: 8, flexShrink: 0 }} />
         {NAV.map(([k, l]) => <button key={k} className={"nav" + (view === k || (k === "bees" && view.startsWith("bee/")) ? " on" : "")} onClick={() => go(k)}><Icon n={k} /><span>{l}</span>{badge[k] > 0 && <span className="n">{badge[k]}</span>}</button>)}
         <div style={{ marginTop: "auto", padding: 8, display: "flex", alignItems: "center", gap: 10 }}><Ava p={me} /><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis" }}>{me?.name}</div><div className="muted" style={{ fontSize: 11 }}>amministratore</div></div><button className="btn s" title="Esci" onClick={async () => { await sb.logout(); setState("login"); }}><Icon n="out" /></button></div>
-        <a href="/" className="muted" style={{ fontSize: 12, padding: "0 8px 4px", textDecoration: "none" }}>← Torna all'app</a>
       </aside>
       <main style={{ flex: 1, minWidth: 0, padding: "22px 26px" }}>
+        <div className="top-bar" style={{ display: "none", justifyContent: "space-between", marginBottom: 10 }}><BackToApp /><button className="btn s" onClick={async () => { await sb.logout(); setState("login"); }}>Esci</button></div>
         <div className="top-nav" style={{ display: "none", gap: 6, overflowX: "auto", marginBottom: 14 }}>{NAV.map(([k, l]) => <button key={k} className={"btn s" + (view === k ? " p" : "")} onClick={() => go(k)}>{l}{badge[k] > 0 && ` · ${badge[k]}`}</button>)}</div>
         {opened !== latest && <div role="status" className="card" style={{ position: "sticky", top: 10, zIndex: 20, display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "10px 14px", marginBottom: 14, borderColor: HONEY2 }}>
           <span style={{ flex: "1 1 220px", lineHeight: 1.45 }}><b>È uscita la versione {latest}.</b> <span className="muted">Questa pagina è ancora la {opened}: ricarica per vedere controlli e dati giusti.</span></span>

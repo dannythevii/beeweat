@@ -4,8 +4,21 @@ Aggiornato il 1 gennaio 2027. Da aggiornare a ogni versione.
 
 | | Versione | Dove |
 |---|---|---|
-| Online (ramo `main`) | 15.18 | app.beeweat.com |
-| Precedente, per tornare indietro | 15.17 | commit `e099ae9` |
+| Online (ramo `main`) | 15.19 | app.beeweat.com |
+| Precedente, per tornare indietro | 15.18 | commit `1dee034` |
+
+## Novità della 15.19
+
+Pubblicata il 1 gennaio 2027.
+
+- **Torna all'app**: tasto in cima all'area amministratori, su computer e telefono, e anche nella pagina di accesso. Dal telefono mancava dalla 15.16, insieme a «Esci»: erano nel menu laterale, che sul telefono è nascosto.
+- **Rendi amministratore**: nella scheda dell'ape e nella tabella Api. Si sceglie «Subito» oppure «Solo se accetta la proposta nell'app» (prima c'era solo la proposta). Non compare per le api bannate o ferme alla conferma dell'email.
+- Dalla pagina Amministratori, **Aggiungi** porta all'elenco delle api.
+
+**Provato** in locale con dati finti, da computer e da telefono: nomina, proposta, rifiuto del server, ritorno all'app. **Non provato:** la nomina «Subito» sul database vero, che usa la funzione `admin_set_admin` già usata per togliere il ruolo. Se il server non assegna il ruolo il pannello lo dice, e resta la proposta.
+
+- [ ] Rendere amministratore un'ape di prova e poi toglierle il ruolo
+- [ ] Dall'app Android: Profilo → Area riservata → «Torna all'app»
 
 ## Novità della 15.18
 
