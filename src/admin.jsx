@@ -795,11 +795,11 @@ function Admin() {
   const [openFlags, setOpenFlags] = useState(0);
   const [chatWith, setChatWith] = useState(null);
   // 15.16: lo stato di salute, condiviso da tutte le pagine (vedi «Salute dell'alveare»)
-  const [online, setOnline] = useState(null), [sys, setSys] = useState(null), [missing, setMissing] = useState(false), [latest, setLatest] = useState(null), [waited, setWaited] = useState(false);
+  const [online, setOnline] = useState(null), [sys, setSys] = useState(null), [missing, setMissing] = useState(false), [latest, setLatest] = useState(null), [opened, setOpened] = useState(null), [waited, setWaited] = useState(false);
   const reload = () => {
     sb.callServer("bw_admin_system").then(s => { setSys(s); setMissing(false); }).catch(e => { if (e.missing) setMissing(true); else console.warn("stato del sistema:", e.message); });
-    fetch("/version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(j => setLatest(j.v)).catch(() => {});
-  };
+    fetch("/version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(j => { if (j.v) { setLatest(j.v); setOpened(v => v || j.v); } }).catch(() => {});
+  };   // opened = la versione che c'era quando si è aperta la pagina. Esempio: opened "15.17", latest "15.18" → compare «È uscita la 15.18»
   useEffect(() => {
     if (state !== "ok") return;
     reload();
@@ -834,13 +834,17 @@ function Admin() {
     <style>{CSS}</style>
     <div style={{ display: "flex", minHeight: "100vh" }}>
       <aside className="side" style={{ width: 230, flexShrink: 0, borderRight: `1px solid ${LINE}`, padding: 16, display: "flex", flexDirection: "column", gap: 4, position: "sticky", top: 0, height: "100vh" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 8px 16px" }}><Hex /><div><div style={{ fontWeight: 700 }}>Beeweat</div><div className="muted" style={{ fontSize: 11.5 }}>Area riservata</div></div></div>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 8px 16px" }}><Hex /><div><div style={{ fontWeight: 700 }}>Beeweat</div><div className="muted" style={{ fontSize: 11.5 }}>Area riservata{opened && ` · ${opened}`}</div></div></div>
         {NAV.map(([k, l]) => <button key={k} className={"nav" + (view === k || (k === "bees" && view.startsWith("bee/")) ? " on" : "")} onClick={() => go(k)}><Icon n={k} /><span>{l}</span>{badge[k] > 0 && <span className="n">{badge[k]}</span>}</button>)}
         <div style={{ marginTop: "auto", padding: 8, display: "flex", alignItems: "center", gap: 10 }}><Ava p={me} /><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis" }}>{me?.name}</div><div className="muted" style={{ fontSize: 11 }}>amministratore</div></div><button className="btn s" title="Esci" onClick={async () => { await sb.logout(); setState("login"); }}><Icon n="out" /></button></div>
         <a href="/" className="muted" style={{ fontSize: 12, padding: "0 8px 4px", textDecoration: "none" }}>← Torna all'app</a>
       </aside>
       <main style={{ flex: 1, minWidth: 0, padding: "22px 26px" }}>
         <div className="top-nav" style={{ display: "none", gap: 6, overflowX: "auto", marginBottom: 14 }}>{NAV.map(([k, l]) => <button key={k} className={"btn s" + (view === k ? " p" : "")} onClick={() => go(k)}>{l}{badge[k] > 0 && ` · ${badge[k]}`}</button>)}</div>
+        {opened !== latest && <div role="status" className="card" style={{ position: "sticky", top: 10, zIndex: 20, display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "10px 14px", marginBottom: 14, borderColor: HONEY2 }}>
+          <span style={{ flex: "1 1 220px", lineHeight: 1.45 }}><b>È uscita la versione {latest}.</b> <span className="muted">Questa pagina è ancora la {opened}: ricarica per vedere controlli e dati giusti.</span></span>
+          <button className="btn p" onClick={() => location.reload()}>Ricarica</button>
+        </div>}
         {page}
       </main>
     </div>

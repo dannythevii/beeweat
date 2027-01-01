@@ -1,6 +1,6 @@
 # Manuale dell'area amministratori
 
-Versione 15.17. È la pagina da cui gli amministratori vedono chi è online, aiutano le api, gestiscono i contenuti e controllano che tutto funzioni.
+Versione 15.18. È la pagina da cui gli amministratori vedono chi è online, aiutano le api, gestiscono i contenuti e controllano che tutto funzioni.
 
 ## Come si entra
 
@@ -82,6 +82,10 @@ Esempi:
 - «Temporali e modelli» è *a metà* con la nota «richieste di oggi finite»: non c'è niente da riparare. Solano concede un numero limitato di richieste, il giorno dopo torna da solo.
 - «Allerte ufficiali» *non risponde*: l'app scrive «non disponibili». Nel frattempo le allerte si leggono su meteoalarm.org.
 - «Nomi dei posti» *non risponde*: gli eventi si creano lo stesso, perché l'app cerca l'indirizzo dal telefono.
+
+### Compare «È uscita la versione …»
+
+La pagina era aperta da prima dell'aggiornamento: i controlli che mostra possono essere vecchi. Se stai scrivendo un messaggio, invialo prima, poi tocca **Ricarica**. Si torna nella stessa pagina, aggiornata.
 
 ### Togliere un commento offensivo
 **Commenti** → cercare una parola o un nome → **Elimina**. Sparisce per tutti e non si recupera. Le chat private e di gruppo qui non compaiono.

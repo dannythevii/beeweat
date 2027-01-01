@@ -4,8 +4,17 @@ Aggiornato il 1 gennaio 2027. Da aggiornare a ogni versione.
 
 | | Versione | Dove |
 |---|---|---|
-| Online (ramo `main`) | 15.17 | app.beeweat.com |
-| Precedente, per tornare indietro | 15.16 | commit `1651ec9` |
+| Online (ramo `main`) | 15.18 | app.beeweat.com |
+| Precedente, per tornare indietro | 15.17 | commit `e099ae9` |
+
+## Novità della 15.18
+
+- **Area amministratori**: se esce una versione nuova mentre la pagina è aperta, in alto compare «È uscita la versione …» con il tasto **Ricarica**. Prima una pagina rimasta aperta mostrava guasti già corretti. Il controllo parte ogni minuto e con «Ricontrolla».
+- Sotto «Area riservata», nel menu laterale, c'è la versione con cui si è aperta la pagina.
+
+Pubblicata il 1 gennaio 2027. Per le api non cambia nulla. L'avviso confronta i numeri in `public/version.json`: a ogni pubblicazione il numero va aumentato, insieme a `APP_VERSION` in `beeweat.jsx`.
+
+**Provato** in locale, da computer e da telefono: versione uguale e rete guasta, nessun avviso; versione nuova, avviso; «Ricarica» riporta alla stessa pagina aggiornata.
 
 ## Novità della 15.17
 
@@ -27,7 +36,7 @@ Pubblicata il 1 gennaio 2027. Niente da fare su Supabase.
 | `officialWhen` | `beeweat.jsx` | Scrive da quando e fino a quando vale un'allerta |
 | `geocodeOnce` | `beeweat.jsx` | Ora accetta un risultato solo se è nella città chiesta |
 
-**Provato:** 22 prove delle due funzioni, con le fonti vere e con guasti simulati; app in locale con allerte vere e con il servizio spento. **Non provato:** le due funzioni su Vercel, che si possono controllare solo dopo la pubblicazione.
+**Provato:** 22 prove delle due funzioni, con le fonti vere e con guasti simulati; app in locale con allerte vere e con il servizio spento. Dopo la pubblicazione, su Vercel: allerte di Campania, Emilia-Romagna e Calabria in meno di 3 secondi, indirizzi di Capri e Sorrento giusti.
 
 **Da provare dopo la pubblicazione:**
 
