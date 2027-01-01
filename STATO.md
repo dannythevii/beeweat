@@ -4,8 +4,36 @@ Aggiornato il 1 gennaio 2027. Da aggiornare a ogni versione.
 
 | | Versione | Dove |
 |---|---|---|
-| Online (ramo `main`) | 15.16 | app.beeweat.com |
-| Precedente, per tornare indietro | 15.15 | commit `0e2a683` |
+| Online (ramo `main`) | 15.17 | app.beeweat.com |
+| Precedente, per tornare indietro | 15.16 | commit `1651ec9` |
+
+## Novità della 15.17
+
+Corregge i due guasti segnalati dalla pagina Sistema il 1 gennaio 2027.
+
+- **Allerte ufficiali**: l'app poteva scrivere «Nessuna allerta ufficiale» con un'allerta in corso o in arrivo. Il 1 gennaio la zona di Capri risultava senza allerte, mentre in Campania ce n'era una arancione per il giorno dopo. Solano aveva cambiato il formato degli avvisi e rispondeva in 36 secondi. Ora in Italia le allerte arrivano da MeteoAlarm (Aeronautica Militare), per regione.
+- Se le allerte non arrivano, l'app scrive «non disponibili», mai «nessuna».
+- Ogni allerta dice anche quando comincia: «dal 02/01 07:00 · fino al 03/01 00:59».
+- **Temporali e modelli**: Solano concede un numero limitato di richieste al giorno. Ora restano in cache 3 ore (prima 15 minuti), quindi se ne fanno molte meno. Finita la quota, il riquadro manca fino al giorno dopo.
+- **Indirizzi degli eventi**: la funzione `geocode` su Supabase non esisteva più e il suo sorgente non era nel repository. La sostituisce `api/geocode.js`, che si pubblica insieme all'app.
+- Un indirizzo non trovato non finisce più in un'altra città: «Via Roma 12, Sorrento» dava Bolzano.
+
+Pubblicata il 1 gennaio 2027. Niente da fare su Supabase.
+
+| Funzione | File | Scopo |
+|---|---|---|
+| `italianAlerts` | `api/solano.js` | Allerte di una regione da MeteoAlarm, unite e senza doppioni |
+| `handler` | `api/geocode.js` | Da via e città alle coordinate |
+| `officialWhen` | `beeweat.jsx` | Scrive da quando e fino a quando vale un'allerta |
+| `geocodeOnce` | `beeweat.jsx` | Ora accetta un risultato solo se è nella città chiesta |
+
+**Provato:** 22 prove delle due funzioni, con le fonti vere e con guasti simulati; app in locale con allerte vere e con il servizio spento. **Non provato:** le due funzioni su Vercel, che si possono controllare solo dopo la pubblicazione.
+
+**Da provare dopo la pubblicazione:**
+
+- [ ] Sistema: «Allerte ufficiali» e «Nomi dei posti» funzionano
+- [ ] BeeCast mostra le allerte della propria regione, uguali a meteoalarm.org
+- [ ] Creare un evento con via e città: il segnaposto è nel punto giusto
 
 ## Novità della 15.16
 
@@ -142,7 +170,9 @@ Per tornare indietro: Vercel → Deployments → la pubblicazione precedente →
 ## Da fare
 
 - [ ] Provare la 15.15 sul telefono (cinque prove qui sopra)
+- [ ] Fare le prove della 15.17
 - [ ] Fare le prove della 15.16
+- [ ] Elenco dei servizi in Privacy e Termini: aggiungere MeteoAlarm (non riceve dati delle api)
 - [ ] Email di conferma: cercare un'ape rimasta fuori in Supabase → Logs → Auth e in cPanel → Track Delivery (vedi manuale)
 - [ ] Informativa privacy: valutare se citare la segnalazione automatica degli errori (conservata 90 giorni). L'informativa promette 15 giorni di preavviso per le modifiche rilevanti
 - [ ] Pubblicare la nuova Bee-Eye su Supabase, se non è già stato fatto

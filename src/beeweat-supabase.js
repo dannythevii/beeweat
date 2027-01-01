@@ -52,12 +52,13 @@ export async function beeEye(imageDataUrl, hints) {
   return data?.verdict || null;
 }
 
-// ── Geocodifica dal server (edge function "geocode"): via + città → coordinate, senza i blocchi del telefono ──
+// ── Geocodifica dal server (api/geocode.js su Vercel): via + città → coordinate, senza i blocchi del telefono ──
 export async function geocode(args) {
-  const { data, error } = await supabase.functions.invoke("geocode", { body: args });
-  if (error) throw error;
-  if (!data || !Number.isFinite(+data.lat) || !Number.isFinite(+data.lng)) return null;
-  return { lat: +data.lat, lng: +data.lng, precision: data.precision || null };
+  const answer = await fetch("/api/geocode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(args) });
+  if (!answer.ok) throw new Error("geocode " + answer.status);
+  const data = await answer.json();
+  if (!Number.isFinite(data?.lat) || !Number.isFinite(data?.lng)) return null;   // non trovato
+  return { lat: data.lat, lng: data.lng, precision: data.precision || null };
 }
 
 // ── Feed mondiale: gli ultimi cieli di tutto il pianeta ──────────────────────

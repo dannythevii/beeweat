@@ -518,6 +518,7 @@ const RULES = [
   [/^🏅 Foto premiata! Tutte le api vedranno l(.*)$/s, m => `🏅 Awarded photo! All bees will see it${tr(m[1])}`],
   [/^· percepita (.+)$/, m => `· feels like ${m[1]}`],
   [/^· mare (.+)$/, m => `· sea ${m[1]}`],
+  [/^· dal (.+?) · fino al (.+)$/, m => `· from ${m[1]} · until ${m[2]}`],
   [/^· fino al (.+)$/, m => `· until ${m[1]}`],
   [/^Eventi · (\d+)$/, m => `Events · ${m[1]}`],
   [/^Cieli · (\d+)$/, m => `Skies · ${m[1]}`],

@@ -6,7 +6,7 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "15.16";
+const APP_VERSION = "15.17";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 // 15.09: l'app Android (guscio Capacitor): lì lo schermo passa sotto i tasti di sistema
@@ -2081,7 +2081,7 @@ function FeedScreen({ onRetry, posts, km, setKm, onStar, onChat, onOpenUser, fol
 // ─── BEECAST (previsione collaborativa 12h) ───────────────────────────────────
 // 14.94: allerte ufficiali della TUA zona. Il servizio risponde con tutte le regioni che toccano il riquadro (da Capri: Campania,
 // ma anche Lazio, Molise, Puglia): se una delle allerte regionali è della tua regione, restano solo quelle; le scadute spariscono.
-const _normReg = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+const _normReg = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\be\b/g, "").replace(/[^a-z]/g, "");   // «Emilia e Romagna» = «Emilia-Romagna»
 const reverseRegion = async (lat, lng) => {   // la regione (es. «Campania») dalla zona di ~1 km; in memoria per zona
   const key = "bw_reg_" + (+lat).toFixed(1) + "," + (+lng).toFixed(1);
   try { const c = localStorage.getItem(key); if (c) return c; } catch (_) {}
@@ -2102,33 +2102,38 @@ const officialAlerts = (solano, region) => {
   }
   return list.slice().sort((a, b) => (b.level || 0) - (a.level || 0));
 };
-const officialLine = a => {   // «Allerta gialla · Vento · Campania · fino alle 12:59»
+// quando vale un'allerta: « · dal 02/01 07:00 fino al 03/01 00:59»; il «dal» c'è solo se deve ancora cominciare
+const officialWhen = a => {
+  const day = iso => { const d = new Date(iso); return `${d.toLocaleDateString(LOCALE(), { day: "2-digit", month: "2-digit" })} ${d.toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" })}`; };
+  return (new Date(a.onset) > new Date() ? ` · dal ${day(a.onset)}` : "") + (a.expires && !isNaN(new Date(a.expires)) ? ` · fino al ${day(a.expires)}` : "");
+};
+const officialLine = a => {   // «Allerta gialla · Vento · Campania · fino al 03/01 12:59»
   if (!a) return "";
-  const until = a.expires && !isNaN(new Date(a.expires)) ? ` · fino alle ${new Date(a.expires).toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" })}` : "";
+  const until = officialWhen(a);
   return `${a.title}${a.zone ? " · " + a.zone : (a.text && a.source !== "MeteoAlarm" ? " · " + a.text : "")}${until}`;
 };
 // 14.25: allerte ufficiali, rischio temporali e modelli a confronto — dati Solano (solanometeo.fr)
 function SolanoCard({ solano }) {
-  const fmtWhen = iso => { if (!iso) return ""; const d = new Date(iso); return isNaN(d) ? "" : `${d.toLocaleDateString(LOCALE(), { day: "2-digit", month: "2-digit" })} ${d.toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" })}`; };
   const lvColor = l => l >= 4 ? "#C62828" : l === 3 ? "#E8700A" : "#D9A400";
   const dayLabel = date => { const t = new Date(); const d = new Date(date + "T12:00:00"); const diff = Math.round((d - new Date(t.getFullYear(), t.getMonth(), t.getDate(), 12)) / 86400000); return diff === 0 ? "oggi" : diff === 1 ? "domani" : d.toLocaleDateString(LOCALE(), { weekday: "short" }); };
   const peakLocal = iso => { if (!iso) return ""; const d = new Date(iso + (iso.endsWith("Z") ? "" : "Z")); return isNaN(d) ? "" : d.toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" }); };
   const CARDST = { background: NIGHT2, borderRadius: 22, border: `1px solid ${LINE}`, boxShadow: "0 6px 20px rgba(0,0,0,.25)", padding: "14px 16px", display: "flex", flexDirection: "column", gap: 10 };
   if (solano === undefined) return <div style={CARDST}><div className="bw-skel" style={{ height: 16, width: "60%", borderRadius: 8 }} /><div className="bw-skel" style={{ height: 14, width: "85%", borderRadius: 7 }} /></div>;
-  if (!solano) return <div style={{ ...CARDST, color: TXT2, fontSize: 13 }}>Allerte ufficiali non disponibili in questo momento. Riprova tra poco.</div>;
   const storm = solano.storm?.days || [];
   const today = solano.models?.[0]?.days?.[0]?.date;
   const sea = solano.sea?.days?.[0];
   return (
     <div style={CARDST}>
-      {solano.alerts.length === 0
+      {!solano.alerts   // le allerte non sono arrivate: mai scrivere «nessuna allerta»
+        ? <div style={{ color: TXT2, fontSize: 13 }}>Allerte ufficiali non disponibili in questo momento. Riprova tra poco.</div>
+        : solano.alerts.length === 0
         ? <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13.5, color: TXT }}><span style={{ width: 10, height: 10, borderRadius: 5, background: "#2E9E63", flexShrink: 0 }} /><b>Nessuna allerta ufficiale</b>&nbsp;per questa zona</div>
         : solano.alerts.map((a, i) => (
           <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
             <span style={{ width: 10, height: 10, borderRadius: 5, background: lvColor(a.level), marginTop: 5, flexShrink: 0 }} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 700, fontSize: 14, color: TXT }}>{a.title}{a.zone ? <span style={{ fontWeight: 500, color: TXT2 }}> · {a.zone}</span> : null}</div>
-              <div style={{ fontSize: 12, color: TXT2, lineHeight: 1.4 }}>{a.source}{a.expires ? ` · fino al ${fmtWhen(a.expires)}` : ""}{a.sectors ? ` · ${a.sectors.join(", ")}` : ""}{a.text && a.source !== "MeteoAlarm" ? ` — ${a.text}` : ""}</div>
+              <div style={{ fontSize: 12, color: TXT2, lineHeight: 1.4 }}>{a.source}{officialWhen(a)}{a.sectors ? ` · ${a.sectors.join(", ")}` : ""}{a.text && a.source !== "MeteoAlarm" ? ` — ${a.text}` : ""}</div>
             </div>
           </div>
         ))}
@@ -2296,7 +2301,7 @@ function BeeCastScreen({ km, wxHours, wxSea, wxSky, sense, onArmAlert, onDisarmA
 
       {/* 14.25: allerte ufficiali e rischio temporali (Solano) */}
       <div style={{ fontSize: 12, fontWeight: 600, color: TXT2, textTransform: "uppercase", letterSpacing: ".06em", margin: "16px 2px 8px" }}>Allerte ufficiali · rischio temporali</div>
-      <SolanoCard solano={solano && official ? { ...solano, alerts: official } : solano} />
+      <SolanoCard solano={solano?.alerts ? { ...solano, alerts: official } : solano} />
 
       {/* prossime 12 ore */}
       <div style={{ fontSize: 12, fontWeight: 600, color: TXT2, textTransform: "uppercase", letterSpacing: ".06em", margin: "16px 2px 8px" }}>Prossime 12 ore</div>
@@ -4116,7 +4121,7 @@ function SocialEventCard({ e, onOpen, focused, canEdit, onEdit }) {
   );
 }
 // ── Geocodifica di un indirizzo/città ────────────────────────────────────────
-// Ordine: 0) l'alveare (edge function "geocode": il server interroga i motori con le credenziali giuste,
+// Ordine: 0) l'alveare (api/geocode.js: il server interroga i motori con le credenziali giuste,
 // niente blocchi del telefono) → 1) Nominatim STRUTTURATO (via + città) → 2) Photon/Nominatim a testo libero
 // → 3) la via senza numero civico → 4) la sola città (Open-Meteo, poi gli altri). 6 s per motore.
 // Ritorna { lat, lng, precision: "address" | "street" | "city" } oppure null.
@@ -4132,11 +4137,12 @@ const fetchJsonQuick = async (url, ms = 6000) => {
 };
 const precOfPhoton = p => /^(house|building)$/.test(p?.type || "") ? "address" : p?.type === "street" || p?.osm_key === "highway" ? "street" : null;
 const precOfNomi = r => /^(house|building|residential|amenity|shop|tourism|leisure|office)$/.test(r?.addresstype || "") || r?.class === "building" || (r?.class === "place" && r?.type === "house") ? "address" : r?.class === "highway" ? "street" : null;
-const geocodeOnce = async (t, near) => {
+const geocodeOnce = async (t, near, city = "") => {   // city: se c'è, Photon vale solo se risponde con quella città («Via Roma 12, Sorrento» diventava Bolzano)
   const bias = near ? `&lat=${near.lat}&lon=${near.lng}` : "";
   const ph = await fetchJsonQuick(`https://photon.komoot.io/api/?q=${encodeURIComponent(t)}&limit=1${bias}`);   // (senza lang=it: Photon accetta solo en/de/fr)
   const f = ph?.features?.[0], pc = f?.geometry?.coordinates;
-  if (pc && Number.isFinite(+pc[1]) && Number.isFinite(+pc[0])) return { lat: +(+pc[1]).toFixed(5), lng: +(+pc[0]).toFixed(5), prec: precOfPhoton(f.properties) };
+  const sameCity = !city || [f?.properties?.city, f?.properties?.locality, f?.properties?.district, f?.properties?.name].some(x => _normReg(x) === _normReg(city));
+  if (pc && sameCity && Number.isFinite(+pc[1]) && Number.isFinite(+pc[0])) return { lat: +(+pc[1]).toFixed(5), lng: +(+pc[0]).toFixed(5), prec: precOfPhoton(f.properties) };
   const nm = await fetchJsonQuick(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=it&q=${encodeURIComponent(t)}`);
   if (nm?.[0] && Number.isFinite(+nm[0].lat)) return { lat: +(+nm[0].lat).toFixed(5), lng: +(+nm[0].lon).toFixed(5), prec: precOfNomi(nm[0]) };
   return null;
@@ -4161,14 +4167,14 @@ const geocodeAddress = async (q, near = null, opts = {}) => {
     if (nm?.[0] && Number.isFinite(+nm[0].lat)) return fin({ lat: nm[0].lat, lng: nm[0].lon, prec: precOfNomi(nm[0]) }, "address");
   }
   // 2) testo libero
-  c = await geocodeOnce(t, near);
+  c = await geocodeOnce(t, near, city);
   if (c && (street ? c.prec !== "city" : true)) return fin(c, street ? "address" : "city");
   // 3) la via senza numero civico / senza CAP (Nominatim inciampa spesso sui civici)
   const noNum = street.replace(/\b\d{5}\b/g, "").replace(/\b(n\.?|nr\.?|numero)?\s*\d+[a-zA-Z\/-]*\s*$/i, "").replace(/,\s*$/, "").trim();
   if (city && noNum && noNum !== street) {
     const nm = await fetchJsonQuick(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=it&street=${encodeURIComponent(noNum)}&city=${encodeURIComponent(city)}`);
     if (nm?.[0] && Number.isFinite(+nm[0].lat)) return fin({ lat: nm[0].lat, lng: nm[0].lon }, "street");
-    c = await geocodeOnce(`${noNum}, ${city}`, near);
+    c = await geocodeOnce(`${noNum}, ${city}`, near, city);
     if (c) return fin(c, "street");
   }
   // 4) la sola città: Open-Meteo (lo stesso motore delle temperature, sempre raggiungibile) poi gli altri
@@ -5281,7 +5287,7 @@ function AppInner() {
   const [wx, setWx] = useState(null);
   useEffect(() => { try { window.__bwSun = wx && wx.sunrise && wx.sunset ? { sunrise: wx.sunrise, sunset: wx.sunset } : null; } catch (_) {} }, [wx?.sunrise, wx?.sunset]);   // 14.51: per il controllo "buio ma cielo chiaro"
   const geoKey = geo ? geo.lat.toFixed(2) + "," + geo.lng.toFixed(2) : null;
-  // 14.25: Solano (allerte ufficiali, temporali, modelli) via /api/solano — zona di ~10 km, ogni 30 minuti
+  // 14.25: allerte ufficiali, temporali e modelli via /api/solano — zona di ~10 km, ogni 30 minuti
   // 14.53: CO₂ a Mauna Loa (NOAA) via api/co2.js — undefined = in arrivo · null = non disponibile
   const [co2, setCo2] = useState(undefined);
   useEffect(() => {
@@ -5296,19 +5302,24 @@ function AppInner() {
     const iv = setInterval(load, 6 * 3600 * 1000);
     return () => { stop = true; clearInterval(iv); };
   }, []);
-  const [solano, setSolano] = useState(undefined);   // undefined = in arrivo · null = non disponibile
+  const [solano, setSolano] = useState(undefined);   // undefined = in arrivo · alerts: null = allerte non disponibili (diverso da [], nessuna allerta)
   const solanoKey = geo ? geo.lat.toFixed(1) + "," + geo.lng.toFixed(1) : null;
   useEffect(() => {
     if (!geo) return;
-    let stop = false;
-    const load = async () => {
-      try {
-        const r = await fetch(`/api/solano?lat=${geo.lat.toFixed(1)}&lng=${geo.lng.toFixed(1)}`);
-        if (!r.ok) throw new Error("solano " + r.status);
-        const j = await r.json();
-        if (!stop) setSolano(j);
-      } catch (e) { if (!stop) setSolano(cur => cur || null); }
+    let stop = false, data = { alerts: null, url: "https://solanometeo.fr" };   // ciò che si sa di QUESTA zona; se un aggiornamento fallisce resta l'ultimo buono
+    const ask = async (part, region) => {
+      try { const r = await fetch(`/api/solano?part=${part}&lat=${geo.lat.toFixed(1)}&lng=${geo.lng.toFixed(1)}${region ? "&region=" + encodeURIComponent(region) : ""}`); return r.ok ? await r.json() : null; }
+      catch (_) { return null; }
     };
+    const load = async () => {   // le allerte appena arrivano, poi temporali e modelli: uno non aspetta l'altro
+      const forecast = ask("forecast"), a = await ask("alerts", await reverseRegion(geo.lat, geo.lng));
+      if (a && !a.errors?.includes("alerts")) data = { ...data, alerts: a.alerts };
+      if (!stop) setSolano(data);
+      const f = await forecast;
+      if (f) data = { ...data, url: f.url, storm: f.storm || data.storm, models: f.models?.length ? f.models : data.models, sea: f.sea || data.sea };
+      if (!stop && f) setSolano(data);
+    };
+    setSolano(undefined);
     load();
     const iv = setInterval(load, 30 * 60000);
     return () => { stop = true; clearInterval(iv); };
