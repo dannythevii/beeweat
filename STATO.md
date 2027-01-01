@@ -4,8 +4,24 @@ Aggiornato il 1 gennaio 2027. Da aggiornare a ogni versione.
 
 | | Versione | Dove |
 |---|---|---|
-| Online (ramo `main`) | 15.23 | app.beeweat.com |
-| Precedente, per tornare indietro | 15.22 | commit `e5fef12` |
+| Online (ramo `main`) | 15.24 | app.beeweat.com |
+| Precedente, per tornare indietro | 15.23 | commit `1d651fa` |
+
+## Novità della 15.24
+
+Pubblicata il 1 gennaio 2027. Termini allineati a ciò che fa l'app, in italiano e in inglese, e ricorso dalla schermata di sospensione. Le righe nuove non sono state lette da un legale.
+
+- **Schermata «Account sospeso»**: un'ape sospesa o bannata trovava solo «Esci», mentre i Termini le promettevano il ricorso dal Centro assistenza. Ora c'è **Fai ricorso**, che apre un'email per legal@beeweat.com già intestata («Ricorso di Maia»), con i due indirizzi da copiare.
+- **Termini, punto 8**: il ban dura finché un amministratore non riabilita l'ape; account, cieli e messaggi restano; come fare ricorso.
+- **Termini, punti 6 e 12**: coordinate arrotondate e servizi che mancavano (MeteoAlarm, Google, Serverplan, EUMETSAT, unpkg, jsDelivr).
+- Le novità dei Termini valgono dal 20 gennaio 2027: pubblicazione e avviso con il Megafono **entro il 5 gennaio**, altrimenti va spostata la data al punto 17.
+
+**Provato** in locale con un'ape finta: ban, sospensione di 7 giorni, nessuna sospensione, italiano e inglese, schermo da 360 punti. **Non provato:** il tasto su telefoni veri, che apre il programma di posta.
+
+- [ ] Caricare sul sito `termini/index.html` con `pubblica-sito.bat`, scelta 3
+- [ ] Mandare l'avviso con il Megafono
+- [ ] Controllare che qualcuno legga legal@beeweat.com e privacy@beeweat.com
+- [ ] Nell'app, «Sospendi» dal profilo di un'ape e dalle Segnalazioni accetta più di 365 giorni, mentre i Termini dicono al massimo 1 anno
 
 ## Novità della 15.23
 
@@ -30,9 +46,9 @@ Esempio: da `40.551234` escono `40.551` per il nome del posto e `40.55` per il r
 
 **Provato:** 124 righe uguali tra app e sito nelle due lingue; coordinate in uscita controllate con una rete finta; compilazione e apertura in locale. **Non provato:** telefoni veri, app con un'ape collegata.
 
-- [ ] Caricare sul sito `privacy/index.html` con `pubblica-sito.bat`, scelta 3
+- [x] Caricare sul sito `privacy/index.html` con `pubblica-sito.bat`, scelta 3: fatto il 1 gennaio 2027
 - [ ] Far leggere il testo a un legale appena possibile (`PRIVACY-PER-IL-LEGALE.pdf` è fermo alla 15.22)
-- [ ] Termini: il punto 8 parla di sospensioni da 1 giorno a 1 anno, ma il ban dura finché un amministratore non riabilita. Al punto 12 mancano MeteoAlarm, Google e altri fornitori
+- [x] Termini: ban al punto 8 e fornitori al punto 12, corretti nella 15.24
 - [ ] App Store e Google Play: indicare diagnostica e posizione approssimativa collegata all'utente
 
 Deciso il 1 gennaio 2027: la città del profilo continua a seguire la posizione, come spiega il punto 4 dell'informativa.
@@ -57,7 +73,7 @@ Pubblicata il 1 gennaio 2027.
 Per accendere la manutenzione, nell'ordine:
 
 - [x] Caricare sul sito `privacy/index.html` con `pubblica-sito.bat`, scelta 3: fatto il 1 gennaio 2027
-- [ ] Avvisare le api con il Megafono, entro il 5 gennaio 2027. Se l'avviso parte dopo, spostare la data nell'informativa
+- [x] Avvisare le api con il Megafono, entro il 5 gennaio 2027: mandato il 1 gennaio 2027
 - [ ] Far leggere il testo a chi cura la privacy
 - [ ] **Non prima del 20 gennaio 2027:** lanciare `sql/beeweat-15.20-controllo.sql` in Supabase; deve rispondere `ok`
 - [ ] Provare con un'ape di prova, da Android e da iPhone

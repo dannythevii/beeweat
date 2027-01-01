@@ -58,7 +58,7 @@ footer a{margin-right:18px}
   <div data-lang="it">
     <h1>Termini di Servizio</h1>
     <p class="lead">Le regole che valgono per tutte le api dell&#x27;alveare.</p>
-    <p class="upd">Ultimo aggiornamento: 3 dicembre 2026</p>
+    <p class="upd">Ultimo aggiornamento: 1 gennaio 2027</p>
     <nav class="toc" aria-label="Indice"><details><summary>Indice</summary><ol>
 <li><a href="#p1">1. Chi siamo e definizioni</a></li>
 <li><a href="#p2">2. Il Servizio</a></li>
@@ -138,7 +138,7 @@ footer a{margin-right:18px}
 </section>
 <section id="p6"><h2>6. Fotocamera, posizione e dati meteo</h2>
 <p>Fotocamera. L&#x27;App usa la fotocamera (mai il microfono) solo quando apri Scatta. Foto e video si fanno al momento; l&#x27;App non accede all&#x27;archivio fotografico del telefono. Il permesso lo dà il sistema operativo e puoi revocarlo quando vuoi.</p>
-<p>Posizione. Per pubblicare un cielo serve la posizione del telefono: è il senso stesso di Beeweat (feed, Radar e BeeCast lavorano sul punto in cui sei). Le coordinate vengono arrotondate sul telefono a circa 1 km prima di partire: sul server e sulla mappa arriva solo la zona, mai il punto esatto, mai la tua casa. Il nome del posto (es. «Piano di Sorrento») è ricavato dalle coordinate con servizi di terzi e può essere corretto. Senza posizione non si pubblica; il resto dell&#x27;App resta usabile. Nel Radar la tua posizione è mostrata solo a te.</p>
+<p>Posizione. Per pubblicare un cielo serve la posizione del telefono: è il senso stesso di Beeweat (feed, Radar e BeeCast lavorano sul punto in cui sei). Le coordinate vengono arrotondate sul telefono a circa 1 km prima di partire: sul server e sulla mappa arriva solo la zona, mai il punto esatto, mai la tua casa. Il nome del posto (es. «Piano di Sorrento») è ricavato dalle coordinate con servizi di terzi, che le ricevono arrotondate a circa 100 metri, e può essere corretto. Senza posizione non si pubblica; il resto dell&#x27;App resta usabile. Nel Radar la tua posizione è mostrata solo a te.</p>
 <p>Dati meteo. Temperatura allo scatto, previsioni, stato del mare, sole e luna, CO₂ e allerte ufficiali vengono da fonti pubbliche di terzi (punto 12) e sono indicativi: non garantiamo esattezza, completezza o tempestività. Puoi correggere a mano la temperatura di un tuo cielo. L&#x27;avviso di maltempo in avvicinamento di BeeCast nasce dai cieli pubblicati dalle api nel tuo Raggio: è un&#x27;osservazione collaborativa, non una previsione professionale.</p>
 </section>
 <section id="p7"><h2>7. Controllo automatico delle foto e moderazione</h2>
@@ -153,11 +153,13 @@ footer a{margin-right:18px}
 <p>In caso di violazione possiamo, a seconda della gravità:</p>
 <ul>
 <li>rimuovere il contenuto;</li>
-<li>sospendere l&#x27;account da 1 giorno a 1 anno: durante la sospensione non puoi pubblicare né scrivere, e vedi il motivo nell&#x27;App;</li>
+<li>sospendere l&#x27;account da 1 giorno a 1 anno;</li>
+<li>bannare l&#x27;account, cioè sospenderlo senza una data di fine, finché un amministratore non lo riabilita;</li>
 <li>chiudere l&#x27;account, con eliminazione di cieli, messaggi e dati collegati.</li>
 </ul>
-<p>Per violazioni gravi o ripetute (minori, contenuti illeciti, molestie, tentativi di aggirare i controlli) possiamo chiudere l&#x27;account subito e senza preavviso.</p>
-<p>Ricorso. Se ritieni ingiusta una rimozione, una sospensione o una chiusura, puoi scriverci dal Centro assistenza («Chat con gli amministratori») o a legal@beeweat.com entro 30 giorni, spiegando le ragioni. Rispondiamo di norma entro 14 giorni. Se risiedi nell&#x27;Unione europea, conservi inoltre i diritti previsti dal Regolamento (UE) 2022/2065 (Digital Services Act), compreso il ricorso a un organismo di risoluzione extragiudiziale delle controversie.</p>
+<p>Durante una sospensione o un ban non puoi usare l&#x27;App: quando entri vedi il motivo, la durata e come fare ricorso. L&#x27;account, i cieli e i messaggi non vengono eliminati. Per avere i tuoi dati o chiudere l&#x27;account scrivi a privacy@beeweat.com.</p>
+<p>Per violazioni gravi o ripetute (minori, contenuti illeciti, molestie, tentativi di aggirare i controlli) possiamo bannare o chiudere l&#x27;account subito e senza preavviso.</p>
+<p>Ricorso. Se ritieni ingiusta una rimozione, una sospensione, un ban o una chiusura, puoi scriverci entro 30 giorni a legal@beeweat.com, spiegando le ragioni. Se puoi entrare nell&#x27;App, va bene anche il Centro assistenza («Chat con gli amministratori»). Rispondiamo di norma entro 14 giorni. Se risiedi nell&#x27;Unione europea, conservi inoltre i diritti previsti dal Regolamento (UE) 2022/2065 (Digital Services Act), compreso il ricorso a un organismo di risoluzione extragiudiziale delle controversie.</p>
 </section>
 <section id="p9"><h2>9. Chat, gruppi e notifiche</h2>
 <p>L&#x27;App offre chat dirette tra api, chat di gruppo, chat dei luoghi e chat pubbliche sotto ogni cielo. Le chat pubbliche e dei luoghi sono visibili a tutti; le chat dirette e di gruppo solo ai partecipanti. Gli amministratori possono accedere alle chat dirette solo quando una delle due api scrive a un amministratore (Centro assistenza) o nei limiti necessari a verificare una segnalazione o un obbligo di legge.</p>
@@ -178,15 +180,19 @@ footer a{margin-right:18px}
 <ul>
 <li>Supabase — database, autenticazione, archiviazione di foto e video, notifiche in tempo reale — i dati dell&#x27;account e i contenuti</li>
 <li>Vercel — pubblicazione dell&#x27;App (app.beeweat.com) — indirizzo IP e richieste tecniche</li>
-<li>Open-Meteo — temperatura allo scatto, previsioni, stato del mare, copertura nuvolosa — coordinate arrotondate</li>
-<li>Solano (solanometeo.fr) — allerte ufficiali, rischio temporali, modelli a confronto — coordinate arrotondate</li>
+<li>Serverplan — sito beeweat.com e caselle di posta — indirizzo IP e le email che ci scrivi</li>
+<li>Open-Meteo — temperatura allo scatto, previsioni, stato del mare, copertura nuvolosa — coordinate arrotondate e indirizzo IP</li>
+<li>MeteoAlarm (meteoalarm.org) — allerte ufficiali in Italia — nessun dato personale</li>
+<li>Solano (solanometeo.fr) — allerte ufficiali fuori dall&#x27;Italia, rischio temporali, modelli a confronto — coordinate arrotondate</li>
 <li>NOAA (Mauna Loa) — CO₂ nell&#x27;aria in BeeCast — nessun dato personale</li>
-<li>OpenStreetMap / Nominatim, Photon, BigDataCloud — nome del posto dalle coordinate — coordinate del punto</li>
-<li>RainViewer — radar pioggia sul globo del sito — nessun dato personale</li>
-<li>Esri — immagini satellitari del globo del sito — richieste di mappa</li>
-<li>Bee-Eye (servizio AI sul nostro server, basato su un fornitore di modelli di intelligenza artificiale: Anthropic) — verifica delle foto dubbie — una miniatura della foto, senza nome né posizione</li>
-<li>Modelli TensorFlow caricati da esm.sh — controlli sulla foto, eseguiti sul telefono — nessun dato personale lascia il telefono</li>
-<li>Apple, Google — store, accesso con Apple/Google, notifiche push — dati di accesso e token di notifica</li>
+<li>OpenStreetMap / Nominatim, Photon, BigDataCloud — nome del posto dalle coordinate, ricerca dell&#x27;indirizzo di un evento — coordinate arrotondate a circa 100 metri o indirizzo cercato, e indirizzo IP</li>
+<li>Google Maps — mappa nel dettaglio di un evento — coordinate dell&#x27;evento, indirizzo IP, eventuali cookie di Google</li>
+<li>RainViewer, EUMETSAT — radar pioggia e immagini satellitari nell&#x27;App e sul sito — richieste di mappa e indirizzo IP</li>
+<li>Esri — immagini satellitari del globo del sito — richieste di mappa e indirizzo IP</li>
+<li>Bee-Eye (servizio AI sul nostro server, basato su un fornitore di modelli di intelligenza artificiale: Anthropic) — verifica delle foto dubbie — una miniatura della foto, con condizione scelta, descrizione e dato meteo del posto, senza nome né posizione</li>
+<li>esm.sh, unpkg, jsDelivr — modelli di controllo foto, eseguiti sul telefono, mappa degli eventi e parti del sito — indirizzo IP; per questi controlli la foto non lascia il telefono</li>
+<li>Google (Fonts e Cloud Storage) — caratteri di scrittura e modelli di controllo foto — indirizzo IP</li>
+<li>Apple, Google — store e notifiche push — token di notifica</li>
 </ul>
 <p>Non rispondiamo della disponibilità o dell&#x27;esattezza di questi servizi. Se uno di essi cambia o chiude, la funzione corrispondente può mancare o cambiare.</p>
 </section>
@@ -224,13 +230,14 @@ footer a{margin-right:18px}
 <li>Assistenza: dal Profilo, Centro assistenza, «Chat con gli amministratori»</li>
 <li>Sede: via Matermania n. 6, 80073 Capri (NA)</li>
 </ul>
-<p>Ultimo aggiornamento: 3 dicembre 2026. Versione dell&#x27;App di riferimento: 14.98.</p>
+<p>Novità di questa versione: posizione (punto 6), ban e ricorso (punto 8), servizi di terzi (punto 12). Valgono dal 20 gennaio 2027; fino ad allora vale la versione del 3 dicembre 2026.</p>
+<p>Ultimo aggiornamento: 1 gennaio 2027. Versione dell&#x27;App di riferimento: 15.24.</p>
 </section>
   </div>
   <div data-lang="en">
     <h1>Terms of Service</h1>
     <p class="lead">The rules that apply to every bee in the hive.</p>
-    <p class="upd">Last updated: 3 December 2026 · courtesy translation, the Italian version prevails</p>
+    <p class="upd">Last updated: 1 January 2027 · courtesy translation, the Italian version prevails</p>
     <nav class="toc" aria-label="Contents"><details><summary>Contents</summary><ol>
 <li><a href="#p1">1. Who we are and definitions</a></li>
 <li><a href="#p2">2. The Service</a></li>
@@ -311,7 +318,7 @@ footer a{margin-right:18px}
 </section>
 <section id="p6"><h2>6. Camera, location and weather data</h2>
 <p>Camera. The App uses the camera (never the microphone) only when you open Shoot. Photos and videos are taken right now; the App does not access the phone&#x27;s photo library. Permission is granted by the operating system and you can revoke it at any time.</p>
-<p>Location. To publish a sky the phone&#x27;s location is needed: it is the very meaning of Beeweat (feed, Radar and BeeCast work on the point where you are). Coordinates are rounded on the phone to about 1 km before leaving: only the area reaches the server and the map, never the exact point, never your home. The place name (e.g. &quot;Piano di Sorrento&quot;) is derived from the coordinates through third-party services and may be corrected. Without location you cannot publish; the rest of the App remains usable. On the Radar your position is shown only to you.</p>
+<p>Location. To publish a sky the phone&#x27;s location is needed: it is the very meaning of Beeweat (feed, Radar and BeeCast work on the point where you are). Coordinates are rounded on the phone to about 1 km before leaving: only the area reaches the server and the map, never the exact point, never your home. The place name (e.g. &quot;Piano di Sorrento&quot;) is derived from the coordinates through third-party services, which receive them rounded to about 100 metres, and may be corrected. Without location you cannot publish; the rest of the App remains usable. On the Radar your position is shown only to you.</p>
 <p>Weather data. Temperature at shooting time, forecasts, sea state, sun and moon, CO₂ and official alerts come from public third-party sources (point 12) and are indicative: we do not guarantee accuracy, completeness or timeliness. You can manually correct the temperature of one of your skies. BeeCast&#x27;s warning of approaching bad weather comes from the skies published by bees within your Radius: it is a collaborative observation, not a professional forecast.</p>
 </section>
 <section id="p7"><h2>7. Automatic photo checks and moderation</h2>
@@ -326,11 +333,13 @@ footer a{margin-right:18px}
 <p>In case of violation we may, depending on severity:</p>
 <ul>
 <li>remove the content;</li>
-<li>suspend the account from 1 day to 1 year: during the suspension you cannot publish or write, and you see the reason in the App;</li>
+<li>suspend the account from 1 day to 1 year;</li>
+<li>ban the account, that is, suspend it with no end date, until an administrator reinstates it;</li>
 <li>close the account, deleting skies, messages and related data.</li>
 </ul>
-<p>For serious or repeated violations (minors, unlawful content, harassment, attempts to bypass the checks) we may close the account immediately and without notice.</p>
-<p>Appeal. If you believe a removal, suspension or closure is unfair, you can write to us from the Help Center (&quot;Chat with the administrators&quot;) or at legal@beeweat.com within 30 days, explaining your reasons. We normally reply within 14 days. If you reside in the European Union, you also retain the rights provided by Regulation (EU) 2022/2065 (Digital Services Act), including recourse to an out-of-court dispute settlement body.</p>
+<p>During a suspension or a ban you cannot use the App: when you log in you see the reason, the duration and how to appeal. The account, skies and messages are not deleted. To get your data or close the account write to privacy@beeweat.com.</p>
+<p>For serious or repeated violations (minors, unlawful content, harassment, attempts to bypass the checks) we may ban or close the account immediately and without notice.</p>
+<p>Appeal. If you believe a removal, suspension, ban or closure is unfair, you can write to us within 30 days at legal@beeweat.com, explaining your reasons. If you can log in to the App, the Help Center (&quot;Chat with the administrators&quot;) is fine too. We normally reply within 14 days. If you reside in the European Union, you also retain the rights provided by Regulation (EU) 2022/2065 (Digital Services Act), including recourse to an out-of-court dispute settlement body.</p>
 </section>
 <section id="p9"><h2>9. Chats, groups and notifications</h2>
 <p>The App offers direct chats between bees, group chats, place chats and public chats under every sky. Public and place chats are visible to everyone; direct and group chats only to the participants. Administrators may access direct chats only when one of the two bees writes to an administrator (Help Center) or to the extent necessary to verify a report or a legal obligation.</p>
@@ -351,15 +360,19 @@ footer a{margin-right:18px}
 <ul>
 <li>Supabase — database, authentication, storage of photos and videos, real-time notifications — receives account data and content</li>
 <li>Vercel — publishing of the App (app.beeweat.com) — receives IP address and technical requests</li>
-<li>Open-Meteo — temperature at shooting time, forecasts, sea state, cloud cover — receives rounded coordinates</li>
-<li>Solano (solanometeo.fr) — official alerts, storm risk, model comparison — receives rounded coordinates</li>
+<li>Serverplan — beeweat.com website and mailboxes — receives IP address and the emails you write to us</li>
+<li>Open-Meteo — temperature at shooting time, forecasts, sea state, cloud cover — receives rounded coordinates and IP address</li>
+<li>MeteoAlarm (meteoalarm.org) — official alerts in Italy — no personal data</li>
+<li>Solano (solanometeo.fr) — official alerts outside Italy, storm risk, model comparison — receives rounded coordinates</li>
 <li>NOAA (Mauna Loa) — CO₂ in the air in BeeCast — no personal data</li>
-<li>OpenStreetMap / Nominatim, Photon, BigDataCloud — place name from coordinates — receive the point&#x27;s coordinates</li>
-<li>RainViewer — rain radar on the website globe — no personal data</li>
-<li>Esri — satellite imagery of the website globe — receives map requests</li>
-<li>Bee-Eye (AI service on our server, based on an artificial-intelligence model provider: Anthropic) — verification of doubtful photos — receives a thumbnail of the photo, without name or location</li>
-<li>TensorFlow models loaded from esm.sh — checks on the photo, run on the phone — no personal data leaves the phone</li>
-<li>Apple, Google — stores, sign-in with Apple/Google, push notifications — receive sign-in data and notification tokens</li>
+<li>OpenStreetMap / Nominatim, Photon, BigDataCloud — place name from coordinates, search for an event&#x27;s address — receive coordinates rounded to about 100 metres or the address searched, and IP address</li>
+<li>Google Maps — map in an event&#x27;s detail — receives the event&#x27;s coordinates, IP address, any Google cookies</li>
+<li>RainViewer, EUMETSAT — rain radar and satellite images in the App and on the website — receive map requests and IP address</li>
+<li>Esri — satellite imagery of the website globe — receives map requests and IP address</li>
+<li>Bee-Eye (AI service on our server, based on an artificial-intelligence model provider: Anthropic) — verification of doubtful photos — receives a thumbnail of the photo, with the chosen condition, the description and the weather data for the place, without name or location</li>
+<li>esm.sh, unpkg, jsDelivr — photo-check models, run on the phone, events map and parts of the website — receive IP address; for these checks the photo does not leave the phone</li>
+<li>Google (Fonts and Cloud Storage) — typefaces and photo-check models — receives IP address</li>
+<li>Apple, Google — stores and push notifications — receive notification tokens</li>
 </ul>
 <p>We are not responsible for the availability or accuracy of these services. If one of them changes or closes, the corresponding feature may be missing or change.</p>
 </section>
@@ -397,7 +410,8 @@ footer a{margin-right:18px}
 <li>Support: from the Profile, Help Center, &quot;Chat with the administrators&quot;</li>
 <li>Registered address: via Matermania 6, 80073 Capri (NA), Italy</li>
 </ul>
-<p>Last updated: 3 December 2026. Reference App version: 14.98.</p>
+<p>What is new in this version: location (point 6), bans and appeals (point 8), third-party services (point 12). These changes apply from 20 January 2027; until then the version of 3 December 2026 applies.</p>
+<p>Last updated: 1 January 2027. Reference App version: 15.24.</p>
 </section>
   </div>
 </div></main>

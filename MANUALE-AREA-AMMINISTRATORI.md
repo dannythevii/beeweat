@@ -58,6 +58,8 @@ Approvate solo chi conoscete o vi ha scritto: la conferma serve a dimostrare che
 
 Per farla rientrare: **Riabilita**. I suoi cieli e i suoi messaggi non vengono cancellati. «Elimina», invece, è definitivo.
 
+Dalla 15.24 l'ape sospesa o bannata trova nella schermata il tasto **Fai ricorso**: vi arriva un'email su legal@beeweat.com, per esempio «Ricorso di Maia». I Termini promettono una risposta, di norma, entro 14 giorni.
+
 Un'ape bannata potrebbe iscriversi di nuovo con un'altra email.
 
 Lo script ha risposto `ban_sul_server: true`: nel database c'è già una regola che riguarda le api sospese, non solo nell'app.
