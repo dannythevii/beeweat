@@ -1,11 +1,56 @@
 # Beeweat: stato del progetto
 
-Aggiornato il 31 dicembre 2026. Da aggiornare a ogni versione.
+Aggiornato il 1 gennaio 2027. Da aggiornare a ogni versione.
 
 | | Versione | Dove |
 |---|---|---|
-| Online (ramo `main`) | 15.14 | app.beeweat.com |
-| Precedente, per tornare indietro | 15.13 | commit `a1b27b3` |
+| Online (ramo `main`) | 15.15 | app.beeweat.com |
+| Precedente, per tornare indietro | 15.14 | commit `afa40e3` |
+
+## Novità della 15.15
+
+Solo correzioni: niente di nuovo da vedere, ma i dati non si perdono più e l'app non dice «salvato» quando non è vero.
+
+**Zaino offline**
+- Un cielo scattato mentre lo zaino sta inviando non viene più cancellato.
+- Se la sessione scade durante l'invio, i cieli in coda restano tutti (prima restava solo il primo).
+- Un cielo «in attesa» eliminato o corretto dal feed lo è anche nello zaino: prima partiva lo stesso, com'era.
+- Le schede «in attesa» non spariscono più quando il feed si ricarica.
+
+**Salvataggi**
+- Password, nome, città, foto del profilo, notifiche, genere, conferme di lettura e stelle: se il server rifiuta, torna il valore di prima. L'ape riceve un avviso (tranne per le stelle, che tornano com'erano e basta).
+
+**Messaggi**
+- Un messaggio non partito sparisce dalla chat, arriva un avviso e il testo torna nella casella. Vale per chat private, gruppi, luoghi e cieli.
+- Le chat private mostrano gli ultimi 1000 messaggi (prima i primi: oltre il tetto i nuovi non si vedevano).
+- Niente messaggi doppi nelle chat private e di gruppo.
+- Messaggi eliminati e chat svuotate spariscono solo dopo la conferma del server.
+
+**Cieli**
+- Eliminare o modificare un cielo vale in tutte le liste: vicino, profilo, Mondo, Seguiti, storico, premio.
+
+**Termini**
+- `public/termini/index.html` è ora uguale a quella di beeweat.com (3 dicembre 2026, segnalazioni entro 48 ore), come il testo già presente dentro l'app.
+
+### Funzioni toccate (`src/beeweat.jsx`, dove non indicato)
+
+| Funzione | A cosa serve | Esempio |
+|---|---|---|
+| `updateOutbox` | Aggiunge, aggiorna o toglie singoli cieli dello zaino (sostituisce `saveOutbox`) | `updateOutbox({ remove: [cielo.ts] })` |
+| `flushOutbox` | Invia i cieli dello zaino, uno alla volta, e salva subito l'esito di ognuno | parte da sola quando torna la rete |
+| `changePostEverywhere` | Cambia o toglie un cielo da tutte le liste (nuova) | `changePostEverywhere(id, () => null)` |
+| `sendMsg` | Invia un messaggio in qualsiasi chat; risponde `false` se non è partito | `sendMsg("place_Capri", "Ciao")` |
+| `getDirectMessages` (`beeweat-supabase.js`) | Legge gli ultimi messaggi di una chat privata | `getDirectMessages(idApe, 1000)` |
+
+**Regola per il futuro:** Supabase restituisce gli errori, non li lancia. Dopo ogni scrittura serve `.throwOnError()` oppure il controllo di `error`.
+
+**Provato:** compilazione, 23 prove automatiche con dati finti, apertura della pagina d'ingresso. **Da provare sul telefono, con un account:**
+
+- [ ] Modalità aereo → scatta due cieli → rete di nuovo attiva → arrivano entrambi
+- [ ] Con più cieli nello zaino, scattarne un altro mentre partono: non ne manca nessuno
+- [ ] Modalità aereo → messaggio in chat privata → avviso, e il testo torna nella casella
+- [ ] Cambiare il nome con quello di un'altra ape → avviso, resta il nome di prima
+- [ ] Eliminare un cielo dal Profilo → sparisce subito
 
 ## Novità della 15.14
 
@@ -54,6 +99,7 @@ Per tornare indietro: Vercel → Deployments → la pubblicazione precedente →
 
 ## Da fare
 
+- [ ] Provare la 15.15 sul telefono (cinque prove qui sopra)
 - [ ] Pubblicare la nuova Bee-Eye su Supabase, se non è già stato fatto
 - [ ] Aggiungere al repository gli script SQL citati in `LEGGIMI.md`
 - [ ] Aggiornare `LEGGIMI.md` (fermo alla 14.68) e `README.md`

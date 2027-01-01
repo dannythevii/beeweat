@@ -540,14 +540,16 @@ export async function getUserPostCount(userId) {
   if (error) throw error;
   return count || 0;
 }
-export async function getDirectMessages(otherId) {
+// 15.15: si leggono gli ULTIMI messaggi, poi si rimettono in ordine di tempo. Prima si partiva dal più vecchio:
+// oltre il tetto di righe di Supabase (di norma 1000) i messaggi nuovi non comparivano più.
+export async function getDirectMessages(otherId, limit = 1000) {
   const { data: { user } } = await authUser();
   if (!user) throw new Error("Utente non autenticato");
   const { data, error } = await supabase.from("messages").select("*")
     .eq("scope", "direct")
     .or(`and(from_user_id.eq.${user.id},to_user_id.eq.${otherId}),and(from_user_id.eq.${otherId},to_user_id.eq.${user.id})`)
-    .order("created_at", { ascending: true });
-  if (error) throw error; return data || [];
+    .order("created_at", { ascending: false }).limit(limit);
+  if (error) throw error; return (data || []).reverse();
 }
 // 15.11: l'elenco delle chat private, come su WhatsApp: per ogni ape l'ultimo messaggio e quanti aspettano di essere letti
 export async function getDirectInbox() {
@@ -815,13 +817,14 @@ export async function getMyPosts() {
 export async function toggleStar(postId) {
   const { data: { user } } = await authUser();
   if (!user) throw new Error("Utente non autenticato");
+  // 15.15: .throwOnError() fa arrivare l'errore a chi chiama: senza, una stella rifiutata sembrava salvata
   const { data: existing } = await supabase.from("stars")
-    .select("post_id").eq("post_id", postId).eq("user_id", user.id).maybeSingle();
+    .select("post_id").eq("post_id", postId).eq("user_id", user.id).maybeSingle().throwOnError();
   if (existing) {
-    await supabase.from("stars").delete().eq("post_id", postId).eq("user_id", user.id);
+    await supabase.from("stars").delete().eq("post_id", postId).eq("user_id", user.id).throwOnError();
     return false; // rimosso
   } else {
-    await supabase.from("stars").insert({ post_id: postId, user_id: user.id });
+    await supabase.from("stars").insert({ post_id: postId, user_id: user.id }).throwOnError();
     return true;  // aggiunto
   }
 }

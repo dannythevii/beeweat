@@ -339,6 +339,11 @@ const DICT = {
   "Impossibile raggiungere il server: controlla che il progetto Supabase sia attivo (non in pausa) e l'URL delle chiavi.": "Can't reach the server: check that the Supabase project is active (not paused) and the keys' URL.",
   "Attendere…": "Please wait…", "Riprova tra poco.": "Try again shortly.", "Errore: ": "Error: ", "Ops, l'alveare è inciampato": "Oops, the hive tripped",
   "Fai uno screenshot di questo messaggio e mandalo agli sviluppatori:": "Take a screenshot of this message and send it to the developers:", "Ricarica Beeweat": "Reload Beeweat",
+  // 15.15: avvisi per i salvataggi non riusciti
+  "Password non aggiornata": "Password not updated", "Scegline una diversa da quella di prima e più difficile da indovinare, poi riapri il link e riprova.": "Choose one that differs from the old one and is harder to guess, then open the link again and retry.",
+  "Preferenze non salvate": "Preferences not saved", "Foto del profilo non salvata": "Profile photo not saved", "Nome non salvato": "Name not saved",
+  "Questo nome è già usato da un'altra ape 🐝 — scegline uno diverso.": "This name is already taken by another bee 🐝 — choose a different one.",
+  "Messaggio non eliminato": "Message not deleted", "Conversazione non svuotata": "Conversation not cleared", "Il testo è rimasto nella casella: riprova tra poco.": "Your text is still in the box: try again shortly.",
   "Aggiornamento non riuscito": "Update failed", "Aggiornamento non riuscito: chiudi e riapri l'app": "Update failed: close and reopen the app", "✓ Fatto": "✓ Done",
   "Beeweat è il meteo fatto dalle persone: ogni foto è un'ape che torna all'alveare con una notizia. Più siamo, più il tempo vero si compone.": "Beeweat is weather made by people: every photo is a bee coming back to the hive with news. The more we are, the more the real weather takes shape.",
   "Buon volo, ape 🐝": "Fly well, bee 🐝", "Beeweat 🐝": "Beeweat 🐝", "È pronta": "It's ready",

@@ -6,7 +6,7 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "15.14";
+const APP_VERSION = "15.15";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 // 15.09: l'app Android (guscio Capacitor): lì lo schermo passa sotto i tasti di sistema
@@ -2938,7 +2938,11 @@ function ChatView({ contact, msgs, onSend, onBack, group, contacts, onUpdateGrou
   const reduceMotion = () => { try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (_) { return false; } };
   useEffect(() => { ref.current?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth" }); }, [msgs]);
   const dlg = useDialog(() => setManage(false), "Membri del gruppo", manage);   // il foglio nasce dopo: l'hook si attiva quando `manage` è vero
-  const send = () => { if (!text.trim()) return; onSend(text.trim()); setText(""); };
+  const send = async () => {   // 15.15: se l'invio non riesce (false) il testo torna nella casella, salvo che l'ape stia già scrivendo altro
+    const message = text.trim(); if (!message) return;
+    setText("");
+    if ((await onSend(message)) === false) setText(now => now || message);
+  };
   const members = group ? group.members.map(id => (contacts || []).find(c => c.id === id)).filter(Boolean) : [];
   const toggleMember = id => {
     const m = group.members.includes(id) ? group.members.filter(x => x !== id) : [...group.members, id];
@@ -4994,13 +4998,15 @@ function AppInner() {
   const cfgRef = useRef({ uid: null, app: null, ready: false });   // 15.06: la configurazione salvata sul profilo
   const [cfgTick, setCfgTick] = useState(0);
   const notifRef = useRef(notif); notifRef.current = notif;
+  // 15.15: Supabase NON lancia gli errori, li restituisce: senza .throwOnError() un salvataggio rifiutato sembrava riuscito
   const saveNotif = next => {
+    const before = notifRef.current;
     setNotif(next);
     if (!sb?.isConfigured) return;
     (async () => { try {
       const { data: { user: au } } = await (sb.authUser ? sb.authUser() : sb.supabase.auth.getUser()); if (!au) return;
-      await sb.supabase.from("profiles").update({ notif_prefs: next }).eq("id", au.id);
-    } catch (e) { console.warn("notifiche:", e?.message || e); } })();
+      await sb.supabase.from("profiles").update({ notif_prefs: next }).eq("id", au.id).throwOnError();
+    } catch (e) { setNotif(before); failAlert("Preferenze non salvate", e); } })();
   };
   const [following, setFollowing] = useState([]);
   const [reported, setReported] = useState([]);
@@ -5103,7 +5109,7 @@ function AppInner() {
         if (au && m.from_user_id === au.id) return; if (blockedRef.current.has(m.from_user_id)) return;   /* 14.81 */
         let who = "Utente";
         try { const { data: pr } = await sb.supabase.from("profiles").select("name").eq("id", m.from_user_id).single(); who = pr?.name || who; } catch (_) {}
-        setThreads(th => ({ ...th, [id]: [...(th[id] || []), { id: m.id, me: false, who, text: m.text, time: fmtTime(m.created_at) }] }));
+        setThreads(th => (th[id] || []).some(x => x.id === m.id) ? th : ({ ...th, [id]: [...(th[id] || []), { id: m.id, me: false, who, text: m.text, time: fmtTime(m.created_at) }] }));   // 15.15: niente doppioni
       });
     } catch (e) { console.warn("chat gruppo:", e?.message || e); } })();
   };
@@ -5432,7 +5438,7 @@ function AppInner() {
         if (user && user.city !== name && !cityManual) {
           setUser(u => u ? { ...u, city: name } : u);
           if (sb?.isConfigured && myUid)
-            sb.supabase.from("profiles").update({ city: name }).eq("id", myUid).then(() => {}, () => {});
+            sb.supabase.from("profiles").update({ city: name }).eq("id", myUid).then(({ error }) => { if (error) console.warn("città automatica:", error.message); });   // 15.15: in silenzio, si riprova al prossimo avvio
         }
       } else timer = setTimeout(attempt, 30 * 1000);   // niente nome? si riprova tra 30s, finché serve
     };
@@ -5473,7 +5479,7 @@ function AppInner() {
       const ids = [...new Set((rows || []).map(r => r.user_id))];
       const { data: profs } = ids.length ? await sb.supabase.from("profiles").select("id,name,city,avatar_url").in("id", ids) : { data: [] };
       const pmap = Object.fromEntries((profs || []).map(p => [p.id, p]));
-      setPosts((rows || []).map(r => {
+      const cards = (rows || []).map(r => {
         const pr = pmap[r.user_id] || {}; const pt = { lat: r.lat, lng: r.lng };
         return { id: r.id, user: pr.name || "Utente Bee", ava: pr.avatar_url || null,
           time: fmtPostTime(r.created_at),
@@ -5483,7 +5489,8 @@ function AppInner() {
           cond: r.condition || "☀️ Sereno", stars: r.stars_count || 0, starred: myStars.has(r.id), aiClass: r.ai_class || null, aiScore: r.ai_score ?? null,   // 14.28
           comments: r.comments_count || 0, views: r.views_count || 0,
           img: r.image_url, thumb: r.thumb_url || null, video: r.video_url || null, archivedAt: r.archived_at || null, caption: r.caption || "", temp: (r.temp === null || r.temp === undefined) ? null : Number(r.temp), mine: !!au && r.user_id === au.id, uid: r.user_id };
-      }));
+      });
+      setPosts(ps => [...ps.filter(p => p.pending), ...cards]);   // 15.15: i cieli ancora nello zaino restano visibili anche quando il feed si ricarica
       try { const cache = (rows || []).slice(0, 40).map(r => ({ ...r, profiles: undefined, _pr: pmap[r.user_id] || null, _star: myStars.has(r.id) })); localStorage.setItem("bw_feed_cache", JSON.stringify({ at: Date.now(), au: au?.id || null, rows: cache })); } catch (_) {}   // 14.64
     } catch (e) { console.warn("feed:", e?.message || e); }
     finally { setFeedReady(true); feedBusy.current = false; if (feedAgain.current) { feedAgain.current = false; setTimeout(loadFeedRef.current, 400); } }
@@ -5614,8 +5621,8 @@ function AppInner() {
           if (!v) return;
           if (v.p1 !== v.p2) { alert("Le due password non coincidono: riapri il link e riprova."); return; }
           sb.supabase.auth.updateUser({ password: v.p1 })
-            .then(() => alert("Password aggiornata ✓ D'ora in poi accedi con quella nuova."))
-            .catch(e => failAlert("Aggiornamento non riuscito", e));
+            .then(({ error }) => { if (error) throw error; alert("Password aggiornata ✓ D'ora in poi accedi con quella nuova."); })   // 15.15: «aggiornata» solo se il server ha accettato
+            .catch(e => failAlert("Password non aggiornata", e, "Scegline una diversa da quella di prima e più difficile da indovinare, poi riapri il link e riprova."));
         })();
       }
     });
@@ -5979,38 +5986,49 @@ function AppInner() {
     if (!sb?.isConfigured || !myUid || !sb.getUserPostCount) return;
     sb.getUserPostCount(myUid).then(setMyPostCount).catch(() => {});
   }, [sb, myUid, socialTick, overlay === "profile"]);
-  const saveEdit = ({ caption, cond, city }) => {
+  // 15.15: lo stesso cielo può stare in più liste (vicino, profilo, Mondo, Seguiti, storico, premio, faro): si cambia in tutte.
+  // `change` riceve il cielo e restituisce quello nuovo, oppure null per toglierlo. Esempi:
+  //   changePostEverywhere(id, p => ({ ...p, caption: "Tramonto" }))  → cambia la descrizione
+  //   changePostEverywhere(id, () => null)                             → il cielo sparisce da ogni lista
+  const changePostEverywhere = (id, change) => {
+    const inList = ps => ps.map(p => p.id === id ? change(p) : p).filter(Boolean);
+    [setPosts, setExtraPosts, setWorldFeedPosts, setFollowedPosts].forEach(setList => setList(inList));
+    setArchive(a => a.posts ? { ...a, posts: inList(a.posts) } : a);
+    setFocusPost(p => p && p.id === id ? change(p) : p);
+    setAward(a => { if (a?.post?.id !== id) return a; const post = change(a.post); return post ? { ...a, post } : null; });
+  };
+  const saveEdit = async ({ caption, cond, city }) => {
     const p = editTarget; setEditTarget(null);
     if (!p) return;
     const cityChanged = city != null && city !== (p.city || "");
-    setPosts(ps => ps.map(x => x.id === p.id ? { ...x, caption, cond, ...(cityChanged ? { city } : {}) } : x));
-    if (sb?.isConfigured && typeof p.id === "string" && p.id.includes("-"))
-      sb.updatePost(p.id, { caption, condition: cond, ...(cityChanged ? { city } : {}) }).catch(e => { failAlert("Modifica non salvata", e); loadFeed(); });
+    changePostEverywhere(p.id, x => ({ ...x, caption, cond, ...(cityChanged ? { city } : {}) }));
+    if (String(p.id).startsWith("ob_")) {   // 15.15: cielo ancora nello zaino: la correzione parte insieme a lui
+      const item = (await loadOutbox()).find(it => "ob_" + it.ts === p.id);
+      if (item) await updateOutbox({ add: [{ ...item, caption, cond, ...(cityChanged ? { city } : {}) }] });
+    } else if (sb?.isConfigured && typeof p.id === "string" && p.id.includes("-"))
+      sb.updatePost(p.id, { caption, condition: cond, ...(cityChanged ? { city } : {}) })
+        .catch(e => { changePostEverywhere(p.id, x => ({ ...x, caption: p.caption, cond: p.cond, city: p.city })); failAlert("Modifica non salvata", e); });   // torna com'era
   };
   // Cancellazione post (autore o admin) — senza doppia conferma (il modale l'ha già chiesta)
-  const doDeletePost = p => {
-    setPosts(ps => ps.filter(x => x.id !== p.id));
-    if (sb?.isConfigured && typeof p.id === "string" && p.id.includes("-"))
-      sb.deletePost(p).then(() => loadFeed())
-        .catch(e => { failAlert("Eliminazione non riuscita", e); loadFeed(); });
-    else if (sb?.isConfigured) setTimeout(loadFeed, 800);   // post appena creato (id provvisorio): riallineo col database
+  // 15.15: il cielo sparisce da tutte le liste, e solo dopo il sì del server: se l'eliminazione fallisce resta al suo posto.
+  const doDeletePost = async p => {
+    try {
+      if (String(p.id).startsWith("ob_")) await updateOutbox({ remove: [Number(p.id.slice(3))] });   // ancora nello zaino: via anche da lì, o partirebbe lo stesso
+      else if (sb?.isConfigured && typeof p.id === "string" && p.id.includes("-")) await sb.deletePost(p);
+      changePostEverywhere(p.id, () => null);
+      if (sb?.isConfigured) setTimeout(loadFeed, 800);        // riallineo col database (serve anche ai post appena creati, con id provvisorio)
+      setSocialTick(t => t + 1);                              // conteggi freschi
+    } catch (e) { failAlert("Eliminazione non riuscita", e); }
   };
-  // Cancellazione post (autore o admin)
-  const deletePost = post => {
-    if (!window.confirm("Eliminare definitivamente questo post?")) return;
-    const real = sb?.isConfigured && typeof post.id === "string" && post.id.includes("-");
-    setPosts(ps => ps.filter(p => p.id !== post.id));
-    if (real) sb.deletePost(post).catch(e => { failAlert("Eliminazione non riuscita", e); loadFeed(); });
-  };
+  const deletePost = post => { if (window.confirm("Eliminare definitivamente questo post?")) doDeletePost(post); };   // con conferma, per il Profilo
   // Visualizzazioni: conta quando il post appare sullo schermo, una volta per utente
   const seenRef = useRef(new Set());
   const onView = pid => {
     if (!sb?.isConfigured || typeof pid !== "string" || !pid.includes("-") || seenRef.current.has(pid)) return;
     seenRef.current.add(pid);
-    const target = posts.find(p => p.id === pid) || extraPosts.find(p => p.id === pid) || worldFeedPosts.find(p => p.id === pid);
+    const target = posts.find(p => p.id === pid) || extraPosts.find(p => p.id === pid) || worldFeedPosts.find(p => p.id === pid) || followedPosts.find(p => p.id === pid);
     if (!target || target.mine) return;
-    const bump = ps => ps.map(p => p.id === pid ? { ...p, views: (p.views || 0) + 1 } : p);
-    setPosts(bump); setExtraPosts(bump); setWorldFeedPosts(bump);   // l'occhio vede ovunque
+    changePostEverywhere(pid, p => ({ ...p, views: (p.views || 0) + 1 }));   // l'occhio vede ovunque
     sb.registerView(pid).catch(() => {});
   };
   const markAlertRead = a => {
@@ -6093,13 +6111,18 @@ function AppInner() {
     } catch (e) { console.warn("contatti:", e?.message || e); } })();
   }, [sb, user, socialTick, blocked]);
   // Chat dirette: apertura con storico dal database
-  const deleteDirectMsg = (cid, m) => {
-    setThreads(th => ({ ...th, [cid]: (th[cid] || []).filter(x => x.id !== m.id) }));
-    if (sb?.isConfigured && typeof m.id === "string" && String(m.id).includes("-")) sb.deleteMessage(m.id).catch(e => console.warn("elimina msg:", e?.message || e));
+  // 15.15: il messaggio (o tutta la chat) sparisce solo dopo il sì del server; prima spariva comunque e poi ricompariva
+  const deleteDirectMsg = async (cid, m) => {
+    try {
+      if (sb?.isConfigured && typeof m.id === "string" && m.id.includes("-")) await sb.deleteMessage(m.id);
+      setThreads(th => ({ ...th, [cid]: (th[cid] || []).filter(x => x.id !== m.id) }));
+    } catch (e) { failAlert("Messaggio non eliminato", e); }
   };
-  const clearDirect = cid => {
-    setThreads(th => ({ ...th, [cid]: [] }));
-    if (sb?.isConfigured && typeof cid === "string" && cid.includes("-")) sb.clearDirectChat(cid).catch(e => console.warn("svuota chat:", e?.message || e));
+  const clearDirect = async cid => {
+    try {
+      if (sb?.isConfigured && typeof cid === "string" && cid.includes("-")) await sb.clearDirectChat(cid);
+      setThreads(th => ({ ...th, [cid]: [] }));
+    } catch (e) { failAlert("Conversazione non svuotata", e); }
   };
   // 15.11: chat private — da leggere (dagli avvisi «ti ha scritto») ed elenco delle conversazioni
   const dmUnreadBy = useMemo(() => { const o = {}; for (const n of alerts) if (n.type === "direct" && !n.read && n.from_user_id && !blocked.has(n.from_user_id)) o[n.from_user_id] = (o[n.from_user_id] || 0) + 1; return o; }, [alerts, blocked]);
@@ -6162,7 +6185,7 @@ function AppInner() {
       const { data: { user: au } } = await (sb.authUser ? sb.authUser() : sb.supabase.auth.getUser()); if (!au) return;
       if (sb.markAllDelivered) sb.markAllDelivered().catch(() => {});   // quello che è arrivato mentre l'app dormiva: consegnato
       unsub = await sb.subscribeDirect(au.id, m => {
-        setThreads(th => ({ ...th, [m.from_user_id]: [...(th[m.from_user_id] || []), { id: m.id, me: false, text: m.text, time: fmtTime(m.created_at), readAt: null, deliveredAt: null }] }));
+        setThreads(th => (th[m.from_user_id] || []).some(x => x.id === m.id) ? th : ({ ...th, [m.from_user_id]: [...(th[m.from_user_id] || []), { id: m.id, me: false, text: m.text, time: fmtTime(m.created_at), readAt: null, deliveredAt: null }] }));
         if (sb.markAllDelivered) sb.markAllDelivered().catch(() => {});     // consegnato: ✓✓ bianche dalla sua parte
         if (openChatRef.current === m.from_user_id && user?.readReceipts !== false && sb.markDirectRead) sb.markDirectRead(m.from_user_id).catch(() => {});
       }, m => {   // un mio messaggio è stato consegnato o letto
@@ -6183,6 +6206,7 @@ function AppInner() {
   }, [sb, user]);
   // Avatar: salva anche sul profilo Supabase (emoji diretta, foto caricata nello storage)
   const saveAvatar = a => {
+    const before = user.avatar;
     setUser(u => ({ ...u, avatar: a }));
     if (!sb?.isConfigured) return;
     (async () => { try {
@@ -6196,8 +6220,8 @@ function AppInner() {
         url = sb.supabase.storage.from("posts").getPublicUrl(path).data.publicUrl;
         setUser(u => ({ ...u, avatar: url }));
       }
-      await sb.supabase.from("profiles").update({ avatar_url: url }).eq("id", au.id);
-    } catch (e) { console.warn("avatar:", e?.message || e); } })();
+      await sb.supabase.from("profiles").update({ avatar_url: url }).eq("id", au.id).throwOnError();
+    } catch (e) { setUser(u => u ? { ...u, avatar: before } : u); failAlert("Foto del profilo non salvata", e); } })();   // 15.15: torna quella di prima
   };
   // Aggiornamento automatico del feed: al ritorno sull'app, ogni 60s e in tempo reale
   useEffect(() => {
@@ -6250,11 +6274,9 @@ function AppInner() {
   }, []);
 
   const onStar = id => {
-    const flip = ps => ps.map(p => p.id === id ? { ...p, starred: !p.starred, stars: p.starred ? p.stars - 1 : p.stars + 1 } : p);
-    setPosts(flip); setExtraPosts(flip); setWorldFeedPosts(flip);   // il cuoricino vale ovunque: vicino, lungo raggio e Mondo
-    setAward(a => a && a.post && a.post.id === id ? { ...a, post: flip([a.post])[0] } : a);   // …e sulla foto premiata
-    setFocusPost(p => p && p.id === id ? flip([p])[0] : p);
-    if (sb?.isConfigured) sb.toggleStar(id).catch(() => {});
+    const flip = p => ({ ...p, starred: !p.starred, stars: p.starred ? p.stars - 1 : p.stars + 1 });
+    changePostEverywhere(id, flip);   // il cuoricino vale ovunque: vicino, lungo raggio, Mondo, Seguiti e premio
+    if (sb?.isConfigured) sb.toggleStar(id).catch(e => { changePostEverywhere(id, flip); console.warn("stella:", e?.message || e); });   // 15.15: non salvata → la stella torna com'era
   };
   const [placeFavs, setPlaceFavs] = useState(() => {   // luoghi seguiti: persistenti
     try { return JSON.parse(localStorage.getItem("bw_place_favs") || "[]"); } catch (_) { return []; }
@@ -6287,10 +6309,11 @@ function AppInner() {
     const t = setTimeout(() => {
       const snap = cfgSnap();
       if (JSON.stringify(snap) === JSON.stringify(c.app || null)) return;
+      const before = c.app;
       c.app = snap;
       const next = { ...notifRef.current, app: snap };
       setNotif(next);
-      sb.supabase.from("profiles").update({ notif_prefs: next }).eq("id", c.uid).then(() => {}, () => {});
+      sb.supabase.from("profiles").update({ notif_prefs: next }).eq("id", c.uid).then(({ error }) => { if (error) c.app = before; });   // 15.15: non salvata → si riprova al prossimo ritocco
     }, 2500);
     return () => clearTimeout(t);
   }, [sb, user, km, favs, placeFavs, cfgTick, overlay, tab]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -6318,9 +6341,21 @@ function AppInner() {
     } catch (_) {}
     return box.sort((a, b) => a.ts - b.ts);
   };
-  const saveOutbox = async box => {
-    try { await obTx("readwrite", st => { st.clear(); box.forEach(it => st.put(it)); }); return true; } catch (_) {}
-    try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(box)); return true; } catch (_) { return false; }
+  // 15.15: lo zaino si tocca UN CIELO ALLA VOLTA, mai tutto insieme. Prima, a fine invio, veniva svuotato e riscritto:
+  // un cielo scattato nel frattempo spariva. Ogni cielo si riconosce da `ts`, l'ora dello scatto. Esempi:
+  //   updateOutbox({ add: [cielo] })      → aggiunge il cielo, o aggiorna quello con lo stesso ts
+  //   updateOutbox({ remove: [cielo.ts] }) → toglie solo quel cielo, gli altri restano dove sono
+  // Risponde true se il salvataggio è riuscito. Se IndexedDB non c'è, si usa localStorage.
+  const updateOutbox = async ({ add = [], remove = [] }) => {
+    let inDb = true;
+    try { await obTx("readwrite", st => { add.forEach(it => st.put(it)); remove.forEach(ts => st.delete(ts)); }); } catch (_) { inDb = false; }
+    try {
+      const old = JSON.parse(localStorage.getItem(OUTBOX_KEY) || "[]");
+      const touched = new Set([...add.map(it => it.ts), ...remove]);
+      const next = [...old.filter(it => !touched.has(it.ts)), ...(inDb ? [] : add)];
+      if (old.length || next.length) localStorage.setItem(OUTBOX_KEY, JSON.stringify(next));
+      return true;
+    } catch (_) { return inDb; }
   };
   const isNetErr = e => !navigator.onLine || /fetch|network|internet|connessione|timeout|load failed/i.test(String(e?.message || e));
   const flushingRef = useRef(false);
@@ -6332,7 +6367,10 @@ function AppInner() {
     const remain = [];
     let sent = 0;
     const rejected = [];
-    for (const it of box) {
+    for (const { ts } of box) {
+      const it = (await loadOutbox()).find(x => x.ts === ts);      // 15.15: si rilegge al momento: nel frattempo l'ape può averlo eliminato o corretto
+      if (!it) continue;
+      const doneBefore = sent + rejected.length;
       try {
         if (it.needsCheck) {   // il controllo rimandato: stessa cascata della fotocamera, ma dietro le quinte
           const race = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
@@ -6386,12 +6424,18 @@ function AppInner() {
         if (await sessionLost(e)) { remain.push(it); break; }
         it.tries = (it.tries || 0) + 1; it.lastErr = String(e?.message || e).slice(0, 120);
         remain.push(it);                                          // 14.64: non si arrende mai: resta nello zaino, si riprova
+      } finally {   // 15.15: si salva subito l'esito di QUESTO cielo (il blocco vale anche dopo `continue` e `break`)
+        if (sent + rejected.length > doneBefore) {                 // partito o scartato dal controllo: via dallo zaino e via la scheda «in attesa»
+          await updateOutbox({ remove: [ts] });
+          setPosts(ps => ps.filter(p => p.id !== "ob_" + ts));
+        } else if ((await loadOutbox()).some(x => x.ts === ts)) await updateOutbox({ add: [it] });   // resta: si conservano tentativi ed errore
       }
     }
-    await saveOutbox(remain);
+    const tired = remain.filter(it => (it.tries || 0) >= 10 && !it.warned);   // 15.15: l'avviso arriva una volta sola per cielo
+    if (tired.length) { tired.forEach(it => { it.warned = true; }); await updateOutbox({ add: tired }); }
     flushingRef.current = false;
-    if (remain.some(it => (it.tries || 0) >= 10 && !it.warned)) { remain.forEach(it => { if ((it.tries || 0) >= 10) it.warned = true; }); await saveOutbox(remain); alert("🎒 Alcuni post nello zaino non riescono a partire (" + (remain.find(it => it.lastErr)?.lastErr || "server non raggiungibile") + "). Restano al sicuro: tocca «in attesa» sulla scheda per riprovare."); }
-    if (sent || rejected.length) { setPosts(ps => ps.filter(p => !p.pending)); await loadFeed(); }
+    if (tired.length) { alert("🎒 Alcuni post nello zaino non riescono a partire (" + (remain.find(it => it.lastErr)?.lastErr || "server non raggiungibile") + "). Restano al sicuro: tocca «in attesa» sulla scheda per riprovare."); }
+    if (sent || rejected.length) await loadFeed();
     if (rejected.length) alert(`🔎 ${rejected.length} foto non ${rejected.length === 1 ? "ha" : "hanno"} superato il controllo e non ${rejected.length === 1 ? "è stata pubblicata" : "sono state pubblicate"}:\n· ` + rejected.join("\n· ") + "\n\nInquadra il cielo vero e riprova. 🌤️");
   };
   useEffect(() => {
@@ -6458,9 +6502,8 @@ function AppInner() {
     const localAdd = pending => { setPosts(ps => [{ id: pending ? "ob_" + pendTs : nextId, user: user.name, ava: user.avatar, time: fmtPostTime(new Date(pendTs)), ts: new Date(pendTs).toISOString(), city: locName || user.city, precision, dist: 0, bearing: 0, dir, cond, stars: 0, starred: false, comments: 0, views: 0, shares: 0, img, video: videoUrl, caption, mine: true, pending: !!pending, checking: !!pending && !aiClass && navigator.onLine }, ...ps]); if (!pending) setNextId(n => n + 1); };
     const pendTs = Date.now();
     const toOutbox = async () => {
-      const box = await loadOutbox();
-      box.push({ ts: pendTs, img, video: video || null, caption, cond, lat: gp.lat, lng: gp.lng, precision, camDeg: dir?.deg, camDir: dir?.label, city: locName || "", aiClass, aiScore, temp, tries: 0, needsCheck: !aiClass });   // 14.80: il video (Blob) vive in IndexedDB; nel ripiego localStorage si perde e il cielo parte come foto
-      if (!(await saveOutbox(box))) { alert("Memoria piena: non riesco a conservare il post offline. Riprova quando torna la rete."); return; }
+      const item = { ts: pendTs, img, video: video || null, caption, cond, lat: gp.lat, lng: gp.lng, precision, camDeg: dir?.deg, camDir: dir?.label, city: locName || "", aiClass, aiScore, temp, tries: 0, needsCheck: !aiClass };   // 14.80: il video (Blob) vive in IndexedDB; nel ripiego localStorage si perde e il cielo parte come foto
+      if (!(await updateOutbox({ add: [item] }))) { alert("Memoria piena: non riesco a conservare il post offline. Riprova quando torna la rete."); return; }
       localAdd(true);
       if (navigator.onLine) setTimeout(() => flushOutbox(), 400);   // rete c'è: il controllo in coda parte subito
       else alert("📡 Sei senza rete: il post è al sicuro nello zaino e partirà da solo appena torna la connessione. 🎒");
@@ -6499,25 +6542,31 @@ function AppInner() {
     setNotifToast({ kind: "thanks", text: "Grazie per il tuo cielo! L'alveare lo vede già." });   // 14.45
     setTimeout(() => setNotifToast(t => t?.kind === "thanks" ? null : t), 4000);
   };
-  const bumpComments = (pid, d) => { const f = ps => ps.map(p => p.id === pid ? { ...p, comments: Math.max(0, (p.comments || 0) + d) } : p); setPosts(f); setExtraPosts(f); setWorldFeedPosts(f); };
-  const sendMsg = (cid, text) => {
+  const bumpComments = (pid, d) => changePostEverywhere(pid, p => ({ ...p, comments: Math.max(0, (p.comments || 0) + d) }));
+  // Invio di un messaggio. Il tipo di chat si riconosce dall'inizio di `cid`:
+  //   "post_<id>" cielo · "place_<nome>" luogo · "g_<id>" gruppo · "<id dell'ape>" chat privata
+  // 15.15: un solo percorso per tutte. Se l'invio fallisce il messaggio sparisce dalla chat, l'ape viene avvisata
+  // e la risposta è false: così ChatView rimette il testo nella casella e non va riscritto.
+  const sendMsg = async (cid, text) => {
     const t = new Date().toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" });
     const tmpId = "tmp_" + Date.now();
     setThreads(th => ({ ...th, [cid]: [...(th[cid] || []), { id: tmpId, me: true, text, time: t, readAt: null }] }));
-    if (sb?.isConfigured && cid.startsWith("post_") && cid.includes("-")) {
-      const pid = cid.slice(5);
-      bumpComments(pid, 1);   // 14.89: il conteggio sale ovunque (vicino, lungo raggio, Mondo)
-      sb.sendPostMessage(pid, text)
-        .then(row => { if (row?.id) setThreads(th => ({ ...th, [cid]: (th[cid] || []).map(x => x.id === tmpId ? { ...x, id: row.id } : x) })); })
-        .catch(e => { bumpComments(pid, -1); setThreads(th => ({ ...th, [cid]: (th[cid] || []).filter(x => x.id !== tmpId) })); failAlert("Messaggio non inviato", e); });
-    } else if (sb?.isConfigured && cid.startsWith("place_")) {
-      sb.sendPlaceMessage(cid.slice(6), text).catch(e => console.warn("invio:", e?.message || e));
-    } else if (sb?.isConfigured && cid.startsWith("g_") && cid.slice(2).includes("-")) {
-      sb.sendGroupMessage(cid.slice(2), text).catch(e => console.warn("invio:", e?.message || e));
-    } else if (sb?.isConfigured && typeof cid === "string" && cid.includes("-") && !cid.startsWith("post_") && !cid.startsWith("place_") && !cid.startsWith("g_")) {
-      sb.sendDirectMessage(cid, text)
-        .then(row => { if (row?.id) setThreads(th => ({ ...th, [cid]: (th[cid] || []).map(x => x.id === tmpId ? { ...x, id: row.id, readAt: row.read_at || null } : x) })); })   // l'id vero, per le spunte
-        .catch(e => console.warn("invio:", e?.message || e));
+    if (!sb?.isConfigured || !(cid.includes("-") || cid.startsWith("place_"))) return true;   // chat di prova: resta solo sul telefono
+    const pid = cid.startsWith("post_") ? cid.slice(5) : null;
+    if (pid) bumpComments(pid, 1);   // 14.89: il conteggio sale ovunque (vicino, lungo raggio, Mondo)
+    try {
+      const row = pid ? await sb.sendPostMessage(pid, text)
+        : cid.startsWith("place_") ? await sb.sendPlaceMessage(cid.slice(6), text)
+        : cid.startsWith("g_") ? await sb.sendGroupMessage(cid.slice(2), text)
+        : await sb.sendDirectMessage(cid, text);
+      // l'id vero al posto di quello provvisorio (serve alle spunte); se il messaggio è già arrivato con l'aggiornamento della chat, niente doppione
+      if (row?.id) setThreads(th => { const list = (th[cid] || []).filter(x => x.id !== row.id); return { ...th, [cid]: list.map(x => x.id === tmpId ? { ...x, id: row.id, readAt: row.read_at || null } : x) }; });
+      return true;
+    } catch (e) {
+      if (pid) bumpComments(pid, -1);
+      setThreads(th => ({ ...th, [cid]: (th[cid] || []).filter(x => x.id !== tmpId) }));
+      failAlert("Messaggio non inviato", e, "Il testo è rimasto nella casella: riprova tra poco.");
+      return false;
     }
   };
   const chatUnsubRef = useRef(null);
@@ -6686,28 +6735,33 @@ function AppInner() {
       setUser(u => u ? { ...u, name } : u);
       setPosts(ps => ps.map(p => p.mine ? { ...p, user: name } : p));
       if (sb?.isConfigured && myUid) {
-        try { await sb.supabase.from("profiles").update({ name }).eq("id", myUid); setSocialTick(t => t + 1); }
-        catch (e) { alert("Nome non salvato: " + (e?.message || e)); setUser(u => u ? { ...u, name: old } : u); }
+        try { await sb.supabase.from("profiles").update({ name }).eq("id", myUid).throwOnError(); setSocialTick(t => t + 1); }
+        catch (e) {   // 15.15: il nome è unico; 23505 = già preso da un'altra ape. Si torna al nome di prima, anche sui cieli
+          setUser(u => u ? { ...u, name: old } : u);
+          setPosts(ps => ps.map(p => p.mine ? { ...p, user: old } : p));
+          if (e?.code === "23505") alert("Questo nome è già usato da un'altra ape 🐝 — scegline uno diverso."); else failAlert("Nome non salvato", e);
+        }
       }
     }}
     onRenameCity={async () => {
       const r = await ask({ title: "La tua città", confirmLabel: "Salva", fields: [{ k: "city", label: "Città", value: user.city || "", required: true, requiredMsg: "La città non può essere vuota." }] });   // 14.85
       if (!r) return;
-      const city = r.city;
-      try { localStorage.setItem("bw_city_manual", "1"); } catch (_) {}
+      const city = r.city, old = user.city;
       setUser(u => u ? { ...u, city } : u);
       if (sb?.isConfigured && myUid) {
-        try { await sb.supabase.from("profiles").update({ city }).eq("id", myUid); setSocialTick(t => t + 1); }
-        catch (e) { failAlert("Città non salvata", e); }
+        try { await sb.supabase.from("profiles").update({ city }).eq("id", myUid).throwOnError(); setSocialTick(t => t + 1); }
+        catch (e) { setUser(u => u ? { ...u, city: old } : u); failAlert("Città non salvata", e); return; }   // 15.15: torna quella di prima
       }
+      try { localStorage.setItem("bw_city_manual", "1"); } catch (_) {}   // città scelta a mano: la posizione non la cambia più
     }} isAdmin={isAdmin}
     onGender={sb?.isConfigured && sb.setMyGender ? async g => {
+      const old = user.gender;
       setUser(u => u ? { ...u, gender: g } : u);
-      try { await sb.setMyGender(g); } catch (e) { failAlert("Impostazione non salvata (hai lanciato beeweat-14.67-statistiche.sql?)", e); }
+      try { await sb.setMyGender(g); } catch (e) { setUser(u => u ? { ...u, gender: old } : u); failAlert("Impostazione non salvata (hai lanciato beeweat-14.67-statistiche.sql?)", e); }
     } : undefined}
     onToggleReceipts={sb?.isConfigured && sb.setReadReceipts ? async on => {
       setUser(u => u ? { ...u, readReceipts: on } : u);
-      try { await sb.setReadReceipts(on); } catch (e) { failAlert("Impostazione non salvata", e); }
+      try { await sb.setReadReceipts(on); } catch (e) { setUser(u => u ? { ...u, readReceipts: !on } : u); failAlert("Impostazione non salvata", e); }
     } : undefined}
     onBroadcast={async () => {
       const r = await ask({ title: "Megafono", text: "Il messaggio arriva a TUTTE le api dell'alveare, come avviso di servizio.", confirmLabel: "Invia a tutti", danger: true, fields: [{ k: "text", label: "Messaggio", type: "textarea", rows: 4, required: true }] });   // 14.85
