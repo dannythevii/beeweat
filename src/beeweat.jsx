@@ -6,7 +6,7 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "15.19";
+const APP_VERSION = "15.20";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 // 15.09: l'app Android (guscio Capacitor): lì lo schermo passa sotto i tasti di sistema
@@ -1508,19 +1508,21 @@ function DeleteAccountSheet({ user, onConfirm, onClose }) {
     </div>
   );
 }
-function PermissionInvite({ emoji, title, lines, cta, onAccept, onLater, laterLabel, sheet }) {
+function PermissionInvite({ emoji, title, lines, cta, onAccept, onLater, laterLabel, sheet, icon = "pin", intro, outro }) {
   const dlg = useDialog(onLater || onAccept, "Invito");
   if (sheet) return (   // 14.3: foglio dal basso (invito posizione allo scatto)
     <div style={{ position: "fixed", inset: 0, zIndex: 70, background: "rgba(10,30,60,.55)", display: "flex", alignItems: "flex-end" }}>
-      <div ref={dlg} className="fade-up" style={{ width: "100%", background: CARD, borderRadius: "28px 28px 0 0", padding: "14px 22px calc(28px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))", display: "flex", flexDirection: "column", gap: 14, boxShadow: "0 -10px 30px rgba(0,0,0,.25)", fontFamily: "'Inter',sans-serif" }}>
+      <div ref={dlg} className="fade-up" style={{ width: "100%", maxHeight: "94%", overflowY: "auto", background: CARD, borderRadius: "28px 28px 0 0", padding: "14px 22px calc(28px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))", display: "flex", flexDirection: "column", gap: 14, boxShadow: "0 -10px 30px rgba(0,0,0,.25)", fontFamily: "'Inter',sans-serif" }}>
         <div style={{ width: 44, height: 5, borderRadius: 3, background: LINE, alignSelf: "center" }} />
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ width: 52, height: 52, borderRadius: 16, background: MIST, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><NavIcon name="pin" size={28} color={TXT} sw={2.2} /></div>
+          <div style={{ width: 52, height: 52, borderRadius: 16, background: MIST, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><NavIcon name={icon} size={28} color={TXT} sw={2.2} /></div>
           <div style={{ fontFamily: "'Inter',sans-serif", fontSize: 21, fontWeight: 700, color: TXT, lineHeight: 1.15 }}>{title}</div>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 13.5, lineHeight: 1.5, color: TXT }}>
-          {lines.map((l, i) => <div key={i} style={{ display: "flex", gap: 8 }}><span style={{ color: TXT, fontWeight: 700, minWidth: 12 }}>{l[0]}</span><span>{l[1]}</span></div>)}
+        {intro && <div style={{ fontSize: 14, lineHeight: 1.5, color: TXT }}>{intro}</div>}
+        <div style={{ display: "flex", flexDirection: "column", gap: intro ? 5 : 8, fontSize: 13.5, lineHeight: 1.5, color: TXT }}>
+          {lines.map((l, i) => <div key={i} style={{ display: "flex", gap: 8 }}><span style={{ color: TXT, fontWeight: 700, minWidth: intro ? 140 : 12, flexShrink: 0 }}>{l[0]}</span><span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{l[1]}</span></div>)}
         </div>
+        {outro && <div style={{ fontSize: 13, lineHeight: 1.5, color: TXT2 }}>{outro}</div>}
         <button onClick={onAccept} style={{ height: 52, borderRadius: 16, border: "none", background: HBLUE, color: "#fff", fontFamily: "'Inter',sans-serif", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>{cta}</button>
         {onLater && <button onClick={onLater} style={{ height: 44, borderRadius: 16, border: `1.5px solid ${LINE}`, background: CARD, color: TXT, fontFamily: "'Inter',sans-serif", fontWeight: 600, fontSize: 14, cursor: "pointer" }}>{laterLabel || "Più tardi"}</button>}
       </div>
@@ -1540,6 +1542,54 @@ function PermissionInvite({ emoji, title, lines, cta, onAccept, onLater, laterLa
       </div>
     </div>
   );
+}
+// Ricarica l'app saltando ogni copia vecchia: la usano l'avviso «È pronta Beeweat…» e la manutenzione a distanza
+async function freshReload() {
+  try { if ("caches" in window) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } } catch (_) {}
+  try {
+    const regs = navigator.serviceWorker?.getRegistrations ? await navigator.serviceWorker.getRegistrations() : [];
+    for (const r of regs) { try { await r.update(); if (r.waiting) r.waiting.postMessage({ type: "SKIP_WAITING" }); } catch (_) {} }
+  } catch (_) {}
+  try { await fetch(window.location.pathname, { cache: "reload" }); } catch (_) {}   // rinfresca index.html nella cache HTTP
+  window.location.replace(window.location.pathname + "?u=" + Date.now());
+}
+// ── 15.20: Controllo tecnico e manutenzione, solo con il permesso dell'ape ────
+// Le misure si fanno sul telefono e restano lì finché l'ape non tocca «Autorizzo per 1 ora». Due strade portano qui:
+//   1. lo chiede un amministratore dall'Area riservata;  2. lo autorizza l'ape mentre scrive al Centro assistenza.
+// countWaiting: quanti cieli aspettano nello zaino. Esempio di risultato: { versione: "15.20", fotocamera: "negata", zaino: "2", … }
+async function technicalReport(countWaiting) {
+  const permission = async name => { try { return { granted: "concessa", denied: "negata" }[(await navigator.permissions.query({ name })).state] || "non ancora chiesta"; } catch (_) { return "non leggibile"; } };
+  const ua = navigator.userAgent, os = /(iPhone|CPU) OS (\d+)/.exec(ua) ? "iOS " + /OS (\d+)/.exec(ua)[1] : /Android (\d+)/.exec(ua)?.[0] || (/Windows/.test(ua) ? "Windows" : /Mac OS/.test(ua) ? "macOS" : "altro");
+  const browser = [["SamsungBrowser", "Samsung"], ["Edg", "Edge"], ["FxiOS", "Firefox"], ["Firefox", "Firefox"], ["CriOS", "Chrome"], ["Chrome", "Chrome"], ["Version", "Safari"]].map(([key, name]) => { const m = new RegExp(key + "[A-Za-z]*/(\\d+)").exec(ua); return m && `${name} ${m[1]}`; }).find(Boolean);
+  let net = "non risponde"; const start = performance.now();
+  try { await _fetchT("/version.json?t=" + Date.now(), 6000); net = `risponde in ${Math.round(performance.now() - start)} ms`; } catch (_) {}
+  if (navigator.connection?.effectiveType) net = navigator.connection.effectiveType + " · " + net;
+  let space = "non leggibile"; try { const { quota, usage } = await navigator.storage.estimate(); const free = Math.round((quota - usage) / 1048576); space = free < 1024 ? free + " MB" : Math.round(free / 1024) + " GB"; } catch (_) {}
+  let push = "non disponibili"; try { push = localStorage.getItem("bw_devtok") ? "attive" : typeof Notification === "undefined" ? push : { granted: "attive", denied: "negate" }[Notification.permission] || "non ancora chieste"; } catch (_) {}
+  return { versione: APP_VERSION, telefono: platformName(), sistema: browser ? `${os} · ${browser}` : os, rete: net, fotocamera: await permission("camera"), posizione: await permission("geolocation"),
+    notifiche: push, spazio: space, zaino: String(await countWaiting().catch(() => "?")), errori: [...health.sent.keys()].slice(-3).map(t => t.slice(0, 90)).join(" · ") || "nessuno" };
+}
+// La finestra del consenso: l'ape vede ESATTAMENTE che cosa parte e che cosa potranno fare gli amministratori nell'ora che segue.
+//   request: { id, by, report } — id null = l'ha autorizzato l'ape dal Centro assistenza, by = a chi sta scrivendo
+function TechnicalCheck({ sb, request, onClose, onAllowed }) {
+  const answer = async yes => {
+    onClose();
+    try {
+      const done = yes || request.id ? await sb.callServer("bw_answer_checkup", { p_id: request.id, p_report: yes ? request.report : null }) : false;
+      if (yes && done) onAllowed();
+      // il messaggio fa comparire la richiesta tra quelle «da rispondere» del pannello
+      if (yes && done && request.admin) await sb.sendDirectMessage(request.admin.id, "🔧 Ho un problema con l'app: ti autorizzo alla manutenzione per un'ora.").catch(() => {});
+      if (yes) alert(!done ? (request.id ? "La richiesta non è più valida: non è partito nulla." : "Oggi hai già dato molte autorizzazioni: scrivi pure in chat.") : request.admin ? "Manutenzione autorizzata per un'ora. Tieni aperta l'app e scrivi che cosa succede." : "Manutenzione autorizzata per un'ora. Tieni aperta l'app.");
+    } catch (e) { if (yes) failAlert("Autorizzazione non inviata", e, request.admin ? "Puoi comunque scrivere in chat." : "Riaprendo l'app potrai riprovare."); }
+    if (request.admin) request.openChat();   // dal Centro assistenza si va in chat comunque, anche con «No, grazie»
+  };
+  return <PermissionInvite sheet icon="gear" title="Manutenzione dell'app"
+    intro={<>{request.admin ? <><span>Autorizzi</span> <b data-notr="1">{request.by}</b> <span>e gli altri amministratori a fare manutenzione sulla tua app per 1 ora.</span></>
+      : <><b data-notr="1">{request.by}</b> <span>ti chiede di fare manutenzione sulla tua app per 1 ora.</span></>}{" "}
+      <span>Potranno aggiornarla, svuotare la memoria temporanea, registrare di nuovo le notifiche, rispedire i cieli in attesa e rileggere questi dati:</span></>}
+    lines={sb.CHECKUP_ITEMS.map(([key, label]) => [label, request.report[key]])}
+    outro="Non vedono messaggi, foto, posizione, password o contatti e non possono agire a tuo nome. Puoi interrompere quando vuoi; tutto si cancella dopo 30 giorni."
+    cta="Autorizzo per 1 ora" onAccept={() => answer(true)} onLater={() => answer(false)} laterLabel="No, grazie" />;
 }
 // ── Il sipario dorato: annuncio della foto premiata all'apertura dell'app ─────
 function AwardModal({ post, message, onClose, onOpen }) {
@@ -4713,16 +4763,22 @@ function IntroView({ onClose }) {
   );
 }
 // ── Chat con gli amministratori ──────────────────────────────────────────────
-function SupportView({ admins, onPick, onClose }) {
+function SupportView({ admins, onPick, onClose, canCheck }) {   // 15.20: canCheck = si può autorizzare la manutenzione
+  const [withCheck, setWithCheck] = useState(false);   // spento: lo accende l'ape, se vuole
   return (
     <div style={{ position: "absolute", inset: 0, background: BODY, zIndex: 90, display: "flex", flexDirection: "column" }}>
       <Header title="Chat con gli amministratori" left={<button onClick={onClose} aria-label="Torna indietro" title="Indietro" style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", width: 44, height: 44, margin: "-9px", padding: 0, flexShrink: 0 }}><NavIcon name="back" size={26} color="#fff" /></button>} />
       <div style={{ flex: 1, overflowY: "auto", padding: 14 }}>
         <div style={{ fontSize: 13.5, color: TXT, lineHeight: 1.5, marginBottom: 12, background: CARD, borderRadius: 14, padding: 14, border: `1px solid ${LINE}` }}>Un problema, un'idea, una foto respinta ingiustamente? Scrivi a chi tiene in piedi l'alveare: ti risponde in chat 🐝</div>
+        {canCheck && <label style={{ display: "flex", gap: 12, alignItems: "center", minHeight: 44, marginBottom: 12, background: CARD, borderRadius: 14, padding: 14, border: `1px solid ${withCheck ? HONEY : LINE}`, cursor: "pointer" }}>
+          <input type="checkbox" checked={withCheck} onChange={e => setWithCheck(e.target.checked)} style={{ width: 22, height: 22, accentColor: HONEY, flexShrink: 0 }} />
+          <span style={{ minWidth: 0 }}><span style={{ display: "block", fontWeight: 700, fontSize: 14.5, color: TXT }}>Autorizzo la manutenzione per 1 ora</span>
+            <span style={{ display: "block", fontSize: 12.5, color: TXT2, lineHeight: 1.45, marginTop: 2 }}>Utile se l'app non funziona bene. Scegli a chi scrivere: prima di confermare vedi che cosa possono fare.</span></span>
+        </label>}
         {admins === null ? <div style={{ textAlign: "center", color: TXT2, padding: 30 }}>Cerco gli amministratori…</div>
           : admins.length === 0 ? <div style={{ textAlign: "center", color: TXT2, padding: 30 }}>Nessun amministratore disponibile al momento.</div>
           : admins.map(a => (
-            <button key={a.id} onClick={() => onPick(a)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 14, padding: "13px 14px", background: CARD, border: `1px solid ${LINE}`, borderRadius: 14, marginBottom: 10, cursor: "pointer", textAlign: "left", fontFamily: "'Inter',sans-serif" }}>
+            <button key={a.id} onClick={() => onPick(a, canCheck && withCheck)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 14, padding: "13px 14px", background: CARD, border: `1px solid ${LINE}`, borderRadius: 14, marginBottom: 10, cursor: "pointer", textAlign: "left", fontFamily: "'Inter',sans-serif" }}>
               <UserAvatar src={a.avatar_url} size={50} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 700, fontSize: 16, color: TXT }}>{a.name}</div>
@@ -4962,12 +5018,15 @@ function Frame({ children }) {
   const visualW = Math.min(vp.w, MAX_W);
   const scale = visualW / DESIGN_W;          // proporzionale alla grandezza del telefono
   const frameH = H / scale;               // così, scalato, riempie esattamente l'altezza
+  // 15.20: «scale» cambia l'aspetto ma non lo spazio occupato; i margini pareggiano i conti. Esempio, schermo 375×812: la cornice è 390×844,
+  // avanzavano 32 punti in basso (la chat ci scorreva dentro e la testata usciva in alto) e 15 in larghezza (due strisce vuote ai lati)
+  const frameMargin = `0 ${(visualW - DESIGN_W) / 2}px ${H - frameH}px`;
   const isWide = vp.w > MAX_W;
   return (
     <>
       <style>{G}</style>
       <div style={{ position: "fixed", left: 0, right: 0, top: 0, height: H, transform: vp.top ? `translateY(${vp.top}px)` : "none", background: isWide ? "#C7D9E8" : BODY, display: "flex", justifyContent: "center", alignItems: "flex-start", overflow: "hidden" }}>{/* 14.58: alta quanto l'area visibile */}
-        <div style={{ position: "relative", width: DESIGN_W, height: frameH, transform: `scale(${scale})`, transformOrigin: "top center", display: "flex", flexDirection: "column", overflow: "hidden", background: BODY, boxShadow: isWide ? "0 0 50px rgba(20,40,65,.28)" : "none" }}>
+        <div style={{ position: "relative", flexShrink: 0, width: DESIGN_W, height: frameH, margin: frameMargin, transform: `scale(${scale})`, transformOrigin: "top center", display: "flex", flexDirection: "column", overflow: "hidden", background: BODY, boxShadow: isWide ? "0 0 50px rgba(20,40,65,.28)" : "none" }}>
           {children}
         </div>
       </div>
@@ -5792,6 +5851,14 @@ function AppInner() {
       }
     } catch (_) {} })();
   }, [sb, user]);
+  const registerWebPush = async () => {   // 15.20: registra questo browser per le notifiche (permesso già dato); la usa anche la manutenzione
+    const reg = await navigator.serviceWorker.register("/sw.js");
+    await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToU8(VAPID_PUBLIC_KEY) });
+    if (sb?.isConfigured) await sb.savePushSub(sub.toJSON());
+    setPushState("on");
+  };
   const enablePush = async () => {
     if (isNativeApp()) {   // 14.99: nell'app iPhone il permesso lo chiede iOS
       try { const r = await nativePush(true); if (r === "granted" && !notif?.enabled) saveNotif({ ...notif, enabled: true }); if (r === "denied") alert("Le notifiche sono bloccate per Beeweat. Riattivale in Impostazioni di iPhone → Beeweat → Notifiche."); }
@@ -5803,12 +5870,7 @@ function AppInner() {
       if (VAPID_PUBLIC_KEY.startsWith("INCOLLA")) { alert("Chiave VAPID mancante nel file (vedi istruzioni)."); return; }
       const perm = await Notification.requestPermission();
       if (perm !== "granted") { setPushState("denied"); return; }
-      const reg = await navigator.serviceWorker.register("/sw.js");
-      await navigator.serviceWorker.ready;
-      let sub = await reg.pushManager.getSubscription();
-      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToU8(VAPID_PUBLIC_KEY) });
-      if (sb?.isConfigured) await sb.savePushSub(sub.toJSON());
-      setPushState("on");
+      await registerWebPush();
     } catch (e) { failAlert("Attivazione push non riuscita", e); }
   };
   // posizione per lo scanner delle allerte (solo con allerte attive)
@@ -6049,6 +6111,67 @@ function AppInner() {
     hello(); const iv = setInterval(hello, 60000); document.addEventListener("visibilitychange", hello);
     return () => { clearInterval(iv); document.removeEventListener("visibilitychange", hello); };
   }, [sb, myUid]);
+  // 15.20: manutenzione a distanza.
+  //   checkup      la finestra del consenso aperta        checkupReady  il server ha lo script 15.20 (se no, nell'app non si vede nulla)
+  //   maintenance  { until, last }: permesso in corso e ultimo lavoro fatto, per la striscia con «Interrompi»
+  const [checkup, setCheckup] = useState(null), [checkupReady, setCheckupReady] = useState(false), [maintenance, setMaintenance] = useState(null);
+  const countWaiting = async () => (await loadOutbox()).length;
+  const lookRef = useRef(null);   // «guarda subito»: serve appena l'ape autorizza
+  // Esegue UN comando e restituisce l'esito da scrivere nel pannello; null = non adesso, si riprova al giro dopo.
+  const repairRef = useRef(null); repairRef.current = async ({ id, name }) => {
+    if (name === "rapporto") return "rapporto aggiornato";
+    if (name === "memoria") {   // solo copie che l'app sa rifare: profilo, accesso, preferenze e zaino non si toccano
+      for (const k of "caches" in window ? await caches.keys() : []) await caches.delete(k);
+      ["bw_feed_cache", "bw_ai_pre"].forEach(k => localStorage.removeItem(k));
+      return "memoria temporanea svuotata";
+    }
+    if (name === "zaino") {
+      const before = await countWaiting(); if (!before) return "lo zaino era già vuoto";
+      if (flushingRef.current) return null;   // un invio è già in corso: si aspetta che finisca
+      await flushRef.current(); return `erano ${before}, ne restano ${await countWaiting()}`;
+    }
+    if (name === "notifiche") {
+      const state = isNativeApp() ? await nativePush(false) : typeof Notification === "undefined" ? "unsupported" : Notification.permission;
+      if (state !== "granted") return state === "denied" ? "bloccate: deve sbloccarle l'ape nelle impostazioni del telefono" : state === "unsupported" ? "questo browser non le permette" : "l'ape non ha ancora dato il permesso: Profilo → Configurazione";
+      if (!isNativeApp()) await registerWebPush();
+      return notif?.enabled ? "registrate di nuovo" : "registrate di nuovo, ma l'ape le tiene spente in Configurazione";
+    }
+    // «aggiorna»: si ricarica e l'esito si scrive DOPO, quando si sa quale versione è arrivata davvero. Il segno «bw_repair» evita di ricaricare all'infinito.
+    const mark = JSON.parse(sessionStorage.getItem("bw_repair") || "null");
+    if (mark?.id === id) { sessionStorage.removeItem("bw_repair"); return mark.from === APP_VERSION ? `ricaricata, era già la ${APP_VERSION}` : `aggiornata dalla ${mark.from} alla ${APP_VERSION}`; }
+    const writing = [...document.querySelectorAll("textarea, input")].some(f => !/checkbox|radio|range|file|button/.test(f.type) && f.value.trim());
+    if (writing || overlay === "post" || overlay === "addEvent") return null;   // l'ape sta scrivendo o scattando: non si butta via il suo lavoro
+    sessionStorage.setItem("bw_repair", JSON.stringify({ id, from: APP_VERSION }));
+    await freshReload(); return null;
+  };
+  useEffect(() => {   // «c'è qualcosa per me?»: ogni minuto; ogni 5 secondi solo durante la manutenzione
+    if (!sb?.isConfigured || !myUid) return;
+    let stop = false, seen = null, off = false, working = false, active = false, last = 0;   // off: script non ancora lanciato, inutile insistere
+    const look = async now => {
+      setMaintenance(m => m && m.until < Date.now() ? null : m);   // l'ora finisce anche senza rete
+      if (off || working || document.hidden || !navigator.onLine || (now !== true && !active && Date.now() - last < 55000)) return;
+      working = true; last = Date.now();
+      try {
+        const found = await sb.callServer("bw_my_checkup"); if (stop || !found) return;
+        setCheckupReady(true);
+        active = found.seconds > 0; setMaintenance(m => active ? { last: m?.last, until: Date.now() + found.seconds * 1000 } : null);
+        if (!found.request) { seen = null; setCheckup(c => c?.id ? null : c); }   // ritirata dall'amministratore: la finestra si chiude
+        else if (found.request.id !== seen) {
+          seen = found.request.id; const report = await technicalReport(countWaiting);
+          if (!stop) setCheckup(c => c && !c.id ? c : { ...found.request, report });   // non copre quella che l'ape sta già guardando
+        }
+        if (found.command) {
+          let result; try { result = await repairRef.current(found.command); } catch (e) { result = "non riuscito: " + (e?.message || e); }
+          if (result === null || stop) return;
+          await sb.callServer("bw_repair_done", { p_id: found.command.id, p_result: result, p_report: await technicalReport(countWaiting) });
+          setMaintenance(m => m && { ...m, last: found.command.name });
+        }
+      } catch (e) { if (e.missing) off = true; } finally { working = false; }
+    };
+    const onVis = () => look(true); lookRef.current = onVis;
+    onVis(); const iv = setInterval(look, 5000); document.addEventListener("visibilitychange", onVis);
+    return () => { stop = true; clearInterval(iv); document.removeEventListener("visibilitychange", onVis); setCheckup(null); setMaintenance(null); };
+  }, [sb, myUid]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [myPostCount, setMyPostCount] = useState(null);   // i miei post vivi, contati dal database
   const [archive, setArchive] = useState({ posts: null, loading: false });   // lo storico dei miei reel
   const openArchive = async (uid = myUid, back = "profile", who = null) => {   // 14.49: anche per le altre api
@@ -6796,6 +6919,15 @@ function AppInner() {
   );
 
   // overlay screens (full-screen, hide bottom nav)
+  // 15.20: finestra del consenso e striscia della manutenzione (stretta, per non coprire i tasti a destra) stanno sopra ogni schermata; la finestra aspetta mentre si scatta o si crea un evento
+  const WORK_DONE = { rapporto: "dati riletti", aggiorna: "app aggiornata", memoria: "memoria svuotata", notifiche: "notifiche controllate", zaino: "zaino controllato" };
+  const checkupEl = !splash && <div style={{ position: "relative", zIndex: 300 }}>
+    {checkup && !adminInvite && overlay !== "post" && overlay !== "addEvent" && <TechnicalCheck sb={sb} request={checkup} onClose={() => setCheckup(null)} onAllowed={() => lookRef.current?.()} />}
+    {maintenance && overlay !== "post" && <div role="status" style={{ position: "fixed", left: 12, maxWidth: "calc(100% - 96px)", bottom: "calc(170px + var(--bw-sab, env(safe-area-inset-bottom, 0px)))", display: "flex", alignItems: "center", gap: 10, background: NIGHT3, border: `1.5px solid ${HONEY}`, borderRadius: 14, padding: "6px 6px 6px 14px", color: TXT, fontSize: 13, lineHeight: 1.35, fontFamily: "'Inter',sans-serif", boxShadow: "0 8px 24px rgba(0,0,0,.35)" }}>
+      <span style={{ flex: 1, minWidth: 0 }}><b>{`Manutenzione autorizzata fino alle ${new Date(maintenance.until).toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" })}`}</b>{maintenance.last && <span style={{ display: "block", color: TXT2 }}>{"Fatto: " + WORK_DONE[maintenance.last]}</span>}</span>
+      <button onClick={async () => { try { await sb.callServer("bw_stop_maintenance"); setMaintenance(null); lookRef.current?.(); } catch (e) { failAlert("Interruzione non riuscita", e, "Chiudi l'app: a app chiusa nessuno può fare manutenzione."); } }} style={{ minHeight: 44, padding: "0 14px", borderRadius: 11, border: `1px solid ${LINE}`, background: NIGHT2, color: TXT, fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "'Inter',sans-serif" }}>Interrompi</button>
+    </div>}
+  </div>;
   if (overlay === "post") return wrap(<CameraView modelCond={wx?.condition || null} pendingShot={pendingShot} onShotConsumed={() => setPendingShot(null)} onPost={onPost} onBack={() => setOverlay(null)} geoReal={geoReal} geoApprox={geoApprox} geoOff={geoOff} locName={locName} onAskGeo={acceptGeoInvite} onCityOnly={laterGeoInvite} geo={geo} onCloudCheck={sb?.isConfigured && sb.beeEye ? async (img, hints) => { try { return await sb.beeEye(img, hints); } catch (e) { console.warn("bee-eye:", e?.message || e); return null; } } : null} />);
   const tileCap = q => { const d = q.ts ? new Date(q.ts) : null; const when = d && !isNaN(d) ? `${d.toLocaleDateString(LOCALE(), { day: "2-digit", month: "2-digit" })} · ${d.toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" })}` : ""; return `${when}${q.city ? (when ? " · " : "") + q.city : ""}${q.caption ? " — " + q.caption : ""}`; };
   const openPhoto = (p, list) => setOverlay(o => {   // 14.50: con una lista si sfoglia dal basso verso l'alto, come il feed
@@ -6909,7 +7041,10 @@ function AppInner() {
     onSupport={() => { setAdmins(null); setOverlay("support"); if (sb?.isConfigured && sb.getAdmins) sb.getAdmins().then(setAdmins).catch(() => setAdmins([])); else setAdmins([]); }} />);
   if (overlay === "help") return wrap(<HelpView onClose={() => setOverlay("notif")} />);
   if (overlay === "intro") return wrap(<IntroView onClose={() => setOverlay("notif")} />);
-  if (overlay === "support") return wrap(<SupportView admins={admins} onClose={() => setOverlay("notif")} onPick={a => openDirectChat({ id: a.id, name: a.name, ava: a.avatar_url || null, city: a.city || "" })} />);
+  if (overlay === "support") return wrap(<SupportView admins={admins} onClose={() => setOverlay("notif")} canCheck={checkupReady} onPick={async (a, withCheck) => {
+    const openChat = () => openDirectChat({ id: a.id, name: a.name, ava: a.avatar_url || null, city: a.city || "" });
+    if (withCheck) setCheckup({ id: null, by: a.name, admin: a, openChat, report: await technicalReport(countWaiting) }); else openChat();   // 15.20
+  }} />);
   if (overlay?.user) return wrap(<UserProfileView profile={overlay.user} posts={withAward(allPosts)} events={events} isAdmin={isAdmin} onBan={banUser} isBlocked={!!overlay.user.uid && blocked.has(overlay.user.uid)} onBlock={toggleBlock} onOpenEvent={e => setOverlay({ eventMap: e, back: { user: overlay.user, back: overlay.back } })} isFollowing={isFol(following, overlay.user)} onFollow={toggleFollow} onBack={() => setOverlay(overlay.back || null)} onChat={u => { if (u.uid) { openDirectChat({ id: u.uid, name: u.name, ava: u.ava }); setOverlay(o => ({ ...o, back: { user: overlay.user, back: overlay.back } })); } else setOverlay({ chat: { id: "u_" + u.name, name: u.name, ava: u.ava }, back: { user: overlay.user, back: overlay.back } }); }} onPostChat={p => openChatFromPost(p, { user: overlay.user, back: overlay.back })} onEdit={p => setEditTarget(p)}
     onOpenPhoto={openPhoto} onStar={onStar} onView={onView} onAllSkies={sb?.isConfigured && overlay.user.uid ? () => openArchive(overlay.user.uid, { user: overlay.user, back: overlay.back }, overlay.user.name) : undefined}
     onAdminEdit={async u => {
@@ -6987,6 +7122,7 @@ function AppInner() {
 
   function wrap(content) {
     return <Frame>{content}
+      {checkupEl}
       {reportTarget && <ReportModal post={reportTarget} canBlock={!!reportTarget.uid && !reportTarget.mine} onSubmit={reportPost} onClose={() => setReportTarget(null)} />}
       {sheetEl}
       {legalDoc === "privacy" && <LegalDoc title="Informativa sulla Privacy" intro="Come Beeweat tratta i tuoi dati personali." sections={privacyFor()} onClose={() => setLegalDoc(null)} />}{/* 14.81: leggibili anche dopo l'accesso */}
@@ -7049,6 +7185,7 @@ function AppInner() {
       {overlay === "addContact" && <AddContactModal people={[]} contacts={contacts} onAdd={addContact} onClose={() => setOverlay(null)} />}
       {overlay === "createGroup" && <CreateGroupModal contacts={contacts} onCreate={createGroup} onClose={() => setOverlay(null)} />}
       {reportTarget && <ReportModal post={reportTarget} canBlock={!!reportTarget.uid && !reportTarget.mine} onSubmit={reportPost} onClose={() => setReportTarget(null)} />}
+      {checkupEl}
       {sheetEl}
       {legalDoc === "privacy" && <LegalDoc title="Informativa sulla Privacy" intro="Come Beeweat tratta i tuoi dati personali." sections={privacyFor()} onClose={() => setLegalDoc(null)} />}{/* 14.81: leggibili anche dopo l'accesso */}
       {legalDoc === "terms" && <LegalDoc title="Termini di Servizio" intro="Le regole che valgono per tutte le api dell'alveare." sections={termsFor()} onClose={() => setLegalDoc(null)} />}
@@ -7086,13 +7223,7 @@ function UpdateBanner() {
   const stuck = tried && tried.v === nv && Date.now() - tried.t < 15 * 60000;
   const hardReload = async () => {
     try { localStorage.setItem("bw_upd_try", JSON.stringify({ v: nv, t: Date.now() })); } catch (_) {}
-    try { if ("caches" in window) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } } catch (_) {}
-    try {
-      const regs = navigator.serviceWorker?.getRegistrations ? await navigator.serviceWorker.getRegistrations() : [];
-      for (const r of regs) { try { await r.update(); if (r.waiting) r.waiting.postMessage({ type: "SKIP_WAITING" }); } catch (_) {} }
-    } catch (_) {}
-    try { await fetch(window.location.pathname, { cache: "reload" }); } catch (_) {}   // rinfresca index.html nella cache HTTP
-    window.location.replace(window.location.pathname + "?u=" + Date.now());
+    await freshReload();
   };
   return (
     <div onClick={hardReload} role="button" aria-label={stuck ? "Aggiornamento non riuscito: chiudi e riapri l'app" : `Aggiorna a Beeweat ${nv}`}

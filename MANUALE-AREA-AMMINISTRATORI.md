@@ -82,6 +82,33 @@ Maia scrive «non mi parte la foto».
 
 Gli **appunti** sopra la chat li vedono solo gli amministratori.
 
+### Fare manutenzione sull'app di un'ape
+
+*Ancora spenta. Si accende lanciando `sql/beeweat-15.20-controllo.sql`, come l'altro script, ma solo dopo aver aggiornato l'informativa sulla privacy. Nel frattempo in Assistenza compare l'avviso che lo script manca: è normale.*
+
+Serve il permesso dell'ape, che vale **un'ora**. Ci sono due modi per averlo:
+
+- lo dà lei: Profilo → Configurazione → **Chat con gli amministratori**, spunta **Autorizzo la manutenzione per 1 ora** e sceglie a chi scrivere;
+- lo chiedi tu: Assistenza → la sua chat → **Chiedi il permesso**. Lei lo vede quando apre l'app.
+
+Esempio: Maia scrive che i suoi cieli non partono.
+
+1. Apri la sua chat in Assistenza. Il rapporto dice «Cieli nello zaino: 3» e «Notifiche: negate».
+2. Chiedile di tenere l'app aperta: i comandi partono solo così.
+3. Premi **Rispedisci i cieli**. Dopo qualche secondo leggi «erano 3, ne restano 0».
+4. Le notifiche negate puoi solo segnalargliele: le sblocca lei nelle impostazioni del telefono.
+5. Scrivile che è a posto e premi **Segna risolta**.
+
+| Comando | Quando serve |
+|---|---|
+| Rileggi i dati | Dopo che l'ape ha cambiato qualcosa sul telefono |
+| Aggiorna l'app | Ha una versione vecchia o una schermata bloccata. Se sta scrivendo, aspetta che finisca |
+| Svuota la memoria | Immagini vecchie o spazio quasi finito. Non tocca profilo, preferenze e zaino |
+| Registra le notifiche | Il permesso c'è, ma gli avvisi non arrivano |
+| Rispedisci i cieli | Ci sono cieli in attesa nello zaino |
+
+Se leggi «in attesa dell'app…», l'ape ha chiuso l'app o sta scrivendo. Lei può toccare **Interrompi** quando vuole: da quel momento i comandi non partono più. Se un'ora non basta, chiedi di nuovo il permesso.
+
 ### Qualcosa non va nell'app
 **Sistema** → **Ricontrolla**. Accanto a ogni servizio fermo c'è scritto dove guardare.
 
@@ -128,6 +155,7 @@ Se risulta consegnata ma l'ape non la vede, è nello spam. Il server è condivis
 | Ultimo ingresso, versione, tipo di telefono, notifiche sì/no | Solo l'ultimo, finché esiste l'account |
 | Errori: titolo, dettaglio tecnico, versione, telefono, schermata | 90 giorni |
 | Stato dell'assistenza e appunti | Finché esiste l'account |
+| Manutenzione: rapporto tecnico, comandi, chi li ha dati ed esito | 30 giorni |
 
 L'app non aggiunge agli errori testi dei messaggi, foto o posizione, e nasconde gli indirizzi email. Tutto si cancella con l'account.
 
@@ -149,6 +177,17 @@ L'app non aggiunge agli errori testi dei messaggi, foto o posizione, e nasconde 
 | `bw_admin_public_messages` | Elenca e cerca i messaggi pubblici |
 | `bw_admin_delete_message` | Elimina un messaggio pubblico, mai uno privato |
 
+### Database (`sql/beeweat-15.20-controllo.sql`)
+
+| Funzione | Scopo |
+|---|---|
+| `bw_admin_maintenance` | Chiede o ritira il permesso, oppure manda uno dei cinque comandi |
+| `bw_admin_checkups` | Permessi, rapporti e comandi di un'ape |
+| `bw_my_checkup` | L'app chiede se c'è una richiesta o un comando |
+| `bw_answer_checkup` | L'ape autorizza per un'ora, oppure dice di no |
+| `bw_repair_done` | L'app scrive l'esito di un comando e aggiorna il rapporto |
+| `bw_stop_maintenance` | L'ape interrompe la manutenzione |
+
 ### App e pannello
 
 | Funzione | File | Scopo |
@@ -158,6 +197,12 @@ L'app non aggiunge agli errori testi dei messaggi, foto o posizione, e nasconde 
 | `reportProblem` | `beeweat.jsx` | Manda agli amministratori un errore capitato a un'ape |
 | `fixEmail` | `beeweat.jsx` | Corregge l'indirizzo sbagliato e rifà l'iscrizione con lo stesso nome |
 | `platformName` | `beeweat.jsx` | Il tipo di telefono, per esempio «app iPhone» |
+| `technicalReport` | `beeweat.jsx` | Misura i dati del rapporto tecnico |
+| `TechnicalCheck` | `beeweat.jsx` | La finestra in cui l'ape autorizza |
+| `freshReload` | `beeweat.jsx` | Ricarica l'app senza copie vecchie |
+| `registerWebPush` | `beeweat.jsx` | Registra il browser per le notifiche |
+| `CHECKUP_ITEMS` | `beeweat-supabase.js` | L'elenco delle voci del rapporto |
+| `Maintenance` | `admin.jsx` | Il riquadro della manutenzione in Assistenza |
 | `Online` | `admin.jsx` | Pagina Online |
 | `Support` | `admin.jsx` | Pagina Assistenza |
 | `Comments` | `admin.jsx` | Pagina Commenti |

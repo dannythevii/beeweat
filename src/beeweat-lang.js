@@ -29,6 +29,18 @@ const DICT = {
   "Cambia": "Change", "Correggi": "Fix", "Elimina": "Delete", "Esci": "Log out", "Logout": "Log out", "Entra": "Sign in", "Accedi": "Sign in",
   "Registrati": "Sign up", "Inizia": "Start", "Attiva": "Turn on", "Consenti": "Allow", "Richiedi": "Request", "Chiedi": "Ask",
   "Più tardi": "Later", "No, grazie": "No, thanks", "Accetto": "I accept", "Gestisci": "Manage", "Sospendi": "Suspend", "Rifai": "Retake",
+  // 15.20: manutenzione a distanza
+  "Manutenzione dell'app": "App maintenance", "Autorizzi": "You authorise", "e gli altri amministratori a fare manutenzione sulla tua app per 1 ora.": "and the other administrators to do maintenance on your app for 1 hour.",
+  "ti chiede di fare manutenzione sulla tua app per 1 ora.": "is asking to do maintenance on your app for 1 hour.",
+  "Potranno aggiornarla, svuotare la memoria temporanea, registrare di nuovo le notifiche, rispedire i cieli in attesa e rileggere questi dati:": "They will be able to update it, clear temporary memory, register notifications again, resend waiting skies and re-read this data:",
+  "Non vedono messaggi, foto, posizione, password o contatti e non possono agire a tuo nome. Puoi interrompere quando vuoi; tutto si cancella dopo 30 giorni.": "They cannot see messages, photos, location, passwords or contacts, and cannot act on your behalf. You can stop at any time; everything is deleted after 30 days.",
+  "Autorizzo per 1 ora": "I authorise for 1 hour", "Autorizzo la manutenzione per 1 ora": "I authorise maintenance for 1 hour",
+  "Utile se l'app non funziona bene. Scegli a chi scrivere: prima di confermare vedi che cosa possono fare.": "Useful if the app is not working well. Choose who to write to: before confirming you see what they can do.",
+  "Manutenzione autorizzata per un'ora. Tieni aperta l'app e scrivi che cosa succede.": "Maintenance authorised for one hour. Keep the app open and write what is happening.", "Manutenzione autorizzata per un'ora. Tieni aperta l'app.": "Maintenance authorised for one hour. Keep the app open.",
+  "La richiesta non è più valida: non è partito nulla.": "The request is no longer valid: nothing was sent.", "Oggi hai già dato molte autorizzazioni: scrivi pure in chat.": "You have already given many authorisations today: just write in chat.",
+  "Interrompi": "Stop", "Fatto: dati riletti": "Done: data re-read", "Fatto: app aggiornata": "Done: app updated", "Fatto: memoria svuotata": "Done: memory cleared", "Fatto: notifiche controllate": "Done: notifications checked", "Fatto: zaino controllato": "Done: backpack checked",
+  "Versione": "Version", "Telefono": "Phone", "Sistema": "System", "Rete": "Network", "Permesso posizione": "Location permission", "Spazio libero": "Free space", "Cieli nello zaino": "Skies in the backpack", "Ultimi errori": "Latest errors",
+  "concessa": "granted", "negata": "denied", "non ancora chiesta": "not asked yet", "non ancora chieste": "not asked yet", "attive": "on", "negate": "denied", "non disponibili": "not available", "non leggibile": "not readable", "nessuno": "none",
   // 14.85: fogli di immissione
   "Nuova password": "New password", "Ripeti la password": "Repeat the password", "Salva la password": "Save the password",
   "Link di reimpostazione riconosciuto 🐝 Scegli la nuova password.": "Reset link recognised 🐝 Choose your new password.",
@@ -538,6 +550,8 @@ const RULES = [
   [new RegExp(`^(${MONTHS_RE})( \\d{4})?$`, "i"), m => `${DICT[m[1].toLowerCase()]}${m[2] || ""}`],
   [new RegExp(`^(dom|lun|mar|mer|gio|ven|sab)\\.? (\\d.*)$`), m => `${DICT[m[1]]} ${m[2]}`],
   [new RegExp(`^(${COND_RE}) (\\d.*)$`), m => `${cond(m[1])} ${m[2]}`],
+  [/^risponde in (\d+) ms$/, m => `responds in ${m[1]} ms`],
+  [/^Manutenzione autorizzata fino alle (.+)$/, m => `Maintenance authorised until ${m[1]}`],   // 15.20
   [/^Modello: (.+)$/, m => `Model: ${cond(m[1])}`],
   [/^Condizione prevalente: (.+)$/, m => `Prevailing condition: ${cond(m[1])}`],
   [/^(Es\.|es\.) (.+)$/, m => `E.g. ${m[2]}`],
