@@ -53,7 +53,7 @@ Approvate solo chi conoscete o vi ha scritto: la conferma serve a dimostrare che
 
 ### Bannare un'ape
 1. **Api** → **Sospendi o banna**.
-2. Durata: da 1 a 365 giorni, oppure **ban: fino a quando la riabiliti**.
+2. Durata: da 1 a 365 giorni, oppure **ban: fino a quando la riabiliti**. Dalla 15.25 il limite di 365 vale anche nelle Segnalazioni e nell'app: se scrivi 500, non sospende nessuno e te lo dice.
 3. Scrivere il motivo: l'ape lo legge nell'app.
 
 Per farla rientrare: **Riabilita**. I suoi cieli e i suoi messaggi non vengono cancellati. «Elimina», invece, è definitivo.

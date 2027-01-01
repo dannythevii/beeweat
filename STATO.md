@@ -4,8 +4,20 @@ Aggiornato il 1 gennaio 2027. Da aggiornare a ogni versione.
 
 | | Versione | Dove |
 |---|---|---|
-| Online (ramo `main`) | 15.24 | app.beeweat.com |
-| Precedente, per tornare indietro | 15.23 | commit `1d651fa` |
+| Online (ramo `main`) | 15.25 | app.beeweat.com |
+| Precedente, per tornare indietro | 15.24 | commit `3e9ad9f` |
+
+## Novità della 15.25
+
+Pubblicata il 1 gennaio 2027. Una sospensione dura al massimo 365 giorni, come dicono i Termini.
+
+- **Profilo dell'ape → Sospendi**: accetta un numero intero da 0 a 365; 0 toglie la sospensione. Prima passava anche 500, e con la casella vuota l'ape veniva riattivata senza volerlo.
+- **Area riservata → Segnalazioni → Sospendi ape**: accetta da 1 a 365. Con un altro numero avvisa e non sospende nessuno.
+- Api → «Sospendi o banna» non cambia: era già giusto.
+
+**Provato** in locale con dati finti: 500, 366, 1.5, -3 e casella vuota rifiutati; 365 e 0 accettati. Il limite è nell'app e nel pannello, non nel database.
+
+La pagina dei Termini non cambia, quindi sul sito non c'è niente da caricare.
 
 ## Novità della 15.24
 
@@ -18,10 +30,10 @@ Pubblicata il 1 gennaio 2027. Termini allineati a ciò che fa l'app, in italiano
 
 **Provato** in locale con un'ape finta: ban, sospensione di 7 giorni, nessuna sospensione, italiano e inglese, schermo da 360 punti. **Non provato:** il tasto su telefoni veri, che apre il programma di posta.
 
-- [ ] Caricare sul sito `termini/index.html` con `pubblica-sito.bat`, scelta 3
-- [ ] Mandare l'avviso con il Megafono
+- [x] Caricare sul sito `termini/index.html` con `pubblica-sito.bat`, scelta 3: controllato il 1 gennaio 2027, uguale al PC
+- [x] Mandare l'avviso con il Megafono, entro il 5 gennaio 2027: mandato il 1 gennaio 2027
 - [ ] Controllare che qualcuno legga legal@beeweat.com e privacy@beeweat.com
-- [ ] Nell'app, «Sospendi» dal profilo di un'ape e dalle Segnalazioni accetta più di 365 giorni, mentre i Termini dicono al massimo 1 anno
+- [x] Limite di 365 giorni alle sospensioni: fatto nella 15.25
 
 ## Novità della 15.23
 

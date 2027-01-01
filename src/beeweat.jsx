@@ -6,7 +6,7 @@ const monthName = i => { const n = new Date(2000, i, 1).toLocaleDateString(LOCAL
 installTranslator();
 
 // ─── PALETTE (dai mockup) ─────────────────────────────────────────────────────
-const APP_VERSION = "15.24";
+const APP_VERSION = "15.25";
 // 14.99 — dentro l'app iPhone (guscio Capacitor) le notifiche passano da Apple, non dal browser
 const isNativeApp = () => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.nativePromise); } catch (_) { return false; } };
 // 15.09: l'app Android (guscio Capacitor): lì lo schermo passa sotto i tasti di sistema
@@ -1459,7 +1459,8 @@ function InputSheet({ title, text, fields, confirmLabel = "Conferma", danger, on
   const firstRef = useRef(null);
   useEffect(() => { const t = setTimeout(() => { try { firstRef.current?.focus(); } catch (_) {} }, 80); return () => clearTimeout(t); }, []);
   const submit = () => {
-    for (const f of fields || []) { const v = String(vals[f.k] ?? "").trim(); if (f.required && !v) { setErr(f.requiredMsg || "Campo obbligatorio."); return; } if (f.min && v.length < f.min) { setErr(f.minMsg || `Almeno ${f.min} caratteri.`); return; } }
+    for (const f of fields || []) { const v = String(vals[f.k] ?? "").trim(); if (f.required && !v) { setErr(f.requiredMsg || "Campo obbligatorio."); return; } if (f.min && v.length < f.min) { setErr(f.minMsg || `Almeno ${f.min} caratteri.`); return; }
+      if (f.between && !(/^\d+$/.test(v) && +v >= f.between[0] && +v <= f.between[1])) { setErr(`Scrivi un numero intero da ${f.between[0]} a ${f.between[1]}.`); return; } }   // 15.25: between: [0, 365] → «10» passa; «500», «1.5» e la casella vuota no
     onConfirm(Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v])));
   };
   const inputStyle = { width: "100%", background: NIGHT3, border: `1px solid ${LINE}`, borderRadius: 12, padding: "12px 14px", fontSize: 15, color: TXT, outline: "none", fontFamily: "'Inter',sans-serif", boxSizing: "border-box" };
@@ -5905,10 +5906,10 @@ function AppInner() {
   const banUser = profile => {
     if (!profile?.uid) { alert("Utente non identificabile."); return; }
     (async () => {   // 14.85: un foglio solo, giorni + messaggio
-      const v = await ask({ title: `Sospendi ${profile.name}`, text: "0 giorni toglie la sospensione.", confirmLabel: "Sospendi", danger: true,
-        fields: [{ k: "days", label: "Giorni di sospensione", type: "number", inputMode: "numeric", value: "10" }, { k: "reason", label: "Messaggio per l'ape", type: "textarea", value: "Sei stato sospeso per condotta scorretta." }] });
+      const v = await ask({ title: `Sospendi ${profile.name}`, text: "Al massimo 365 giorni, come dicono i Termini. 0 giorni toglie la sospensione.", confirmLabel: "Sospendi", danger: true,
+        fields: [{ k: "days", label: "Giorni di sospensione", type: "number", inputMode: "numeric", value: "10", between: [0, 365] }, { k: "reason", label: "Messaggio per l'ape", type: "textarea", value: "Sei stato sospeso per condotta scorretta." }] });
       if (!v) return;
-      const days = Math.max(0, parseInt(v.days, 10) || 0);
+      const days = +v.days;   // 15.25: già controllato dal foglio, da 0 a 365 (prima la casella vuota valeva 0 e riattivava l'ape)
       if (days === 0) { sb.banUser(profile.uid, null, null).then(() => alert(`${profile.name} è stato riattivato.`)).catch(e => failAlert("Operazione non riuscita", e)); return; }
       const until = new Date(Date.now() + days * 86400000).toISOString();
       sb.banUser(profile.uid, until, v.reason || null).then(() => alert(`${profile.name} è stato sospeso per ${days} giorni.`)).catch(e => failAlert("Operazione non riuscita", e));

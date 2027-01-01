@@ -48,7 +48,7 @@ const DICT = {
   "Il tuo nome": "Your name", "È il nome che le altre api vedono sui tuoi cieli.": "It's the name other bees see on your skies.", "Nome su Beeweat": "Name on Beeweat",
   "La tua città": "Your city", "Città": "City", "Megafono": "Megaphone", "Il messaggio arriva a TUTTE le api dell'alveare, come avviso di servizio.": "The message reaches ALL the bees of the hive, as a service notice.",
   "Invia a tutti": "Send to everyone", "Messaggio": "Message", "Nome dell'ape": "Bee name", "Il gruppo": "The group", "Lascia il nome vuoto per eliminare il gruppo per tutti i membri.": "Leave the name empty to delete the group for all members.",
-  "Nome del gruppo": "Group name", "Giorni di sospensione": "Days of suspension", "Messaggio per l'ape": "Message for the bee", "0 giorni toglie la sospensione.": "0 days lifts the suspension.",
+  "Nome del gruppo": "Group name", "Giorni di sospensione": "Days of suspension", "Messaggio per l'ape": "Message for the bee", "Al massimo 365 giorni, come dicono i Termini. 0 giorni toglie la sospensione.": "365 days at most, as stated in the Terms. 0 days lifts the suspension.",
   "Sei stato sospeso per condotta scorretta.": "You have been suspended for misconduct.", "Campo obbligatorio.": "Required field.", "Conferma": "Confirm",
   "Hai bloccato questa ape: sbloccala dal suo profilo prima di seguirla.": "You blocked this bee: unblock them from their profile before following.",
   // 14.84: inglese completo — stringhe rimaste in italiano
@@ -457,6 +457,7 @@ const cond = c => trPiece(c);
 const RULES = [
   [/^Almeno (\d+) caratteri\.$/, m => `At least ${m[1]} characters.`],
   [/^Sospendi (.+)$/, m => `Suspend ${m[1]}`], [/^Correggi (.+)$/, m => `Fix ${m[1]}`],
+  [/^Scrivi un numero intero da (\d+) a (\d+)\.$/, m => `Enter a whole number from ${m[1]} to ${m[2]}.`],
   [/^(.+) è stato riattivato\.$/, m => `${m[1]} has been reactivated.`], [/^(.+) è stato sospeso per (\d+) giorni\.$/, m => `${m[1]} has been suspended for ${m[2]} days.`],
   // 14.84: prefissi degli avvisi con dettaglio tecnico in coda
   [/^Nome non salvato: ([\s\S]*)$/, m => `Name not saved: ${m[1]}`],
