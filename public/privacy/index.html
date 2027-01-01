@@ -93,6 +93,7 @@ footer a{margin-right:18px}
 <li>Eventi: li pubblichi tu, con luogo ed eventuali contatti; servono a mostrarli nel Raggio.</li>
 <li>Preferenze (Raggio, lingua, notifiche, conferma di lettura): le imposti tu; servono a ricordare le tue scelte.</li>
 <li>Dati tecnici (indirizzo IP, tipo di dispositivo e browser, data e ora degli accessi, token per le notifiche push): li genera il collegamento; servono a sicurezza, diagnosi dei guasti, invio delle notifiche.</li>
+<li>Ultimo ingresso ed errori dell&#x27;app: a ogni ingresso registriamo data e ora, versione dell&#x27;app, tipo di telefono e se le notifiche sono attive; quando qualcosa non funziona registriamo anche l&#x27;errore (titolo e dettaglio tecnico, schermata, ora). Servono all&#x27;assistenza e a correggere i guasti.</li>
 <li>Dati della manutenzione a distanza (versione dell&#x27;app, telefono, sistema e browser, rete, permessi concessi o negati, spazio libero, numero di cieli in attesa, ultimi errori dell&#x27;app): arrivano agli amministratori solo se lo autorizzi, per 1 ora; servono a risolvere un problema della tua app (punto 10).</li>
 </ul>
 <p>Non chiediamo e non vogliamo dati sulla salute, sulle opinioni o altri dati particolari: non inserirli in descrizioni, messaggi o eventi.</p>
@@ -138,6 +139,7 @@ footer a{margin-right:18px}
 <li>Chi hai bloccato: solo tu e gli amministratori; l&#x27;ape bloccata non viene avvisata.</li>
 <li>Chi ha segnalato un contenuto: solo gli amministratori, mai l&#x27;ape segnalata.</li>
 <li>Email: solo gli amministratori, per l&#x27;assistenza e la gestione dell&#x27;account.</li>
+<li>Ultimo ingresso ed errori dell&#x27;app: solo gli amministratori.</li>
 <li>Genere indicato: nessuna ape; gli amministratori lo vedono nella scheda dell&#x27;ape e nelle statistiche.</li>
 <li>Dati della manutenzione a distanza: solo gli amministratori.</li>
 <li>Posizione esatta: nessuno; sul server arriva solo la zona di circa 1 km.</li>
@@ -159,7 +161,8 @@ footer a{margin-right:18px}
 <li>Serverplan — sito beeweat.com e caselle di posta. Riceve l&#x27;indirizzo IP e le email che ci scrivi.</li>
 <li>Anthropic (Bee-Eye) — verifica delle foto dubbie. Riceve miniatura della foto, condizione scelta, descrizione; né nome né posizione.</li>
 <li>Open-Meteo — temperatura allo scatto, previsioni, mare, nuvole. Riceve coordinate arrotondate.</li>
-<li>Solano (solanometeo.fr) — allerte ufficiali, rischio temporali. Riceve coordinate arrotondate.</li>
+<li>MeteoAlarm (meteoalarm.org) — allerte ufficiali in Italia. Le chiede il nostro server: non riceve dati personali.</li>
+<li>Solano (solanometeo.fr) — allerte ufficiali fuori dall&#x27;Italia, rischio temporali. Riceve coordinate arrotondate.</li>
 <li>OpenStreetMap / Nominatim, Photon, BigDataCloud — nome del posto dalle coordinate; ricerca dell&#x27;indirizzo di un evento. Ricevono le coordinate del punto o l&#x27;indirizzo cercato.</li>
 <li>Google Maps — mappa nel dettaglio di un evento e link «Apri in Google Maps». Riceve coordinate dell&#x27;evento, indirizzo IP, eventuali cookie di Google.</li>
 <li>RainViewer, EUMETSAT, Esri — radar pioggia e immagini satellitari. Ricevono richieste di mappa e indirizzo IP.</li>
@@ -176,6 +179,8 @@ footer a{margin-right:18px}
 <li>Messaggi: finché l&#x27;account esiste o finché non li cancelli; se svuoti una chat diretta sparisce anche per l&#x27;altra ape.</li>
 <li>Eventi: fino alla scadenza e poi finché l&#x27;account esiste, salvo che tu li elimini.</li>
 <li>Ultima zona per gli avvisi: sovrascritta a ogni uso dell&#x27;app; eliminata con l&#x27;account.</li>
+<li>Ultimo ingresso: sovrascritto a ogni ingresso; eliminato con l&#x27;account.</li>
+<li>Errori dell&#x27;app: 90 giorni; eliminati prima se elimini l&#x27;account.</li>
 <li>Segnalazioni e contenuti segnalati: fino alla fine della verifica e per il tempo necessario a gestire eventuali contestazioni.</li>
 <li>Sospensioni: per la loro durata e per lo storico dell&#x27;account.</li>
 <li>Log tecnici dei fornitori: secondo i tempi di ciascun fornitore.</li>
@@ -227,7 +232,7 @@ footer a{margin-right:18px}
 <li>Assistenza: dal Profilo, Centro assistenza, «Chat con gli amministratori»</li>
 <li>Titolare: Umberto Natalizio, via Matermania n. 6, 80073 Capri (NA)</li>
 </ul>
-<p>Ultimo aggiornamento: 1 gennaio 2027 (manutenzione a distanza: punti 2, 3, 6, 9, 10 e 11). Versione dell&#x27;app di riferimento: 15.21.</p>
+<p>Ultimo aggiornamento: 1 gennaio 2027 (manutenzione a distanza: punti 2, 3, 6, 9, 10 e 11; ultimo ingresso ed errori dell&#x27;app: punti 2, 6 e 9; MeteoAlarm: punto 8). Versione dell&#x27;app di riferimento: 15.22.</p>
 </section>
   </div>
   <div data-lang="en">
@@ -268,6 +273,7 @@ footer a{margin-right:18px}
 <li>Events: you publish them, with a place and any contact details; they are shown within the Range.</li>
 <li>Preferences (Range, language, notifications, read receipts): you set them; they remember your choices.</li>
 <li>Technical data (IP address, device and browser type, date and time of access, push notification tokens): generated by the connection; used for security, troubleshooting and sending notifications.</li>
+<li>Last access and app errors: at each access we record date and time, app version, type of phone and whether notifications are on; when something does not work we also record the error (title and technical detail, screen, time). Used for support and to fix faults.</li>
 <li>Remote maintenance data (app version, phone, system and browser, network, permissions granted or denied, free space, number of skies waiting, latest app errors): they reach the administrators only if you authorise it, for 1 hour; used to solve a problem with your app (section 10).</li>
 </ul>
 <p>We do not ask for and do not want health data, opinions or other special categories of data: do not put them in captions, messages or events.</p>
@@ -313,6 +319,7 @@ footer a{margin-right:18px}
 <li>Who you have blocked: only you and the administrators; the blocked bee is not notified.</li>
 <li>Who reported a piece of content: only the administrators, never the reported bee.</li>
 <li>Email: only the administrators, for support and account management.</li>
+<li>Last access and app errors: only the administrators.</li>
 <li>Stated gender: no bee; administrators see it in the bee&#x27;s record and in the statistics.</li>
 <li>Remote maintenance data: only the administrators.</li>
 <li>Exact location: nobody; only the area of about 1 km reaches the server.</li>
@@ -334,7 +341,8 @@ footer a{margin-right:18px}
 <li>Serverplan — beeweat.com website and mailboxes. Receives the IP address and the emails you write to us.</li>
 <li>Anthropic (Bee-Eye) — check of doubtful photos. Receives the photo thumbnail, chosen condition, caption; neither name nor location.</li>
 <li>Open-Meteo — temperature at the time of the shot, forecasts, sea, clouds. Receives rounded coordinates.</li>
-<li>Solano (solanometeo.fr) — official alerts, thunderstorm risk. Receives rounded coordinates.</li>
+<li>MeteoAlarm (meteoalarm.org) — official alerts in Italy. Our server asks for them: it receives no personal data.</li>
+<li>Solano (solanometeo.fr) — official alerts outside Italy, thunderstorm risk. Receives rounded coordinates.</li>
 <li>OpenStreetMap / Nominatim, Photon, BigDataCloud — place name from coordinates; search for an event&#x27;s address. They receive the coordinates of the point or the address searched.</li>
 <li>Google Maps — map in an event&#x27;s detail and the “Open in Google Maps” link. Receives the event&#x27;s coordinates, IP address, any Google cookies.</li>
 <li>RainViewer, EUMETSAT, Esri — rain radar and satellite imagery. They receive map requests and IP address.</li>
@@ -351,6 +359,8 @@ footer a{margin-right:18px}
 <li>Messages: as long as the account exists or until you delete them; if you clear a direct chat it disappears for the other bee too.</li>
 <li>Events: until they expire and then as long as the account exists, unless you delete them.</li>
 <li>Last area for alerts: overwritten every time you use the app; deleted with the account.</li>
+<li>Last access: overwritten at each access; deleted with the account.</li>
+<li>App errors: 90 days; deleted earlier if you delete the account.</li>
 <li>Reports and reported content: until the check is completed and for the time needed to handle any disputes.</li>
 <li>Suspensions: for their duration and for the account&#x27;s history.</li>
 <li>Providers&#x27; technical logs: according to each provider&#x27;s retention times.</li>
@@ -402,7 +412,7 @@ footer a{margin-right:18px}
 <li>Support: from the Profile, Help Centre, “Chat with the administrators”</li>
 <li>Controller: Umberto Natalizio, via Matermania 6, 80073 Capri (NA), Italy</li>
 </ul>
-<p>Last updated: 1 January 2027 (remote maintenance: sections 2, 3, 6, 9, 10 and 11). Reference app version: 15.21.</p>
+<p>Last updated: 1 January 2027 (remote maintenance: sections 2, 3, 6, 9, 10 and 11; last access and app errors: sections 2, 6 and 9; MeteoAlarm: section 8). Reference app version: 15.22.</p>
 </section>
   </div>
 </div></main>

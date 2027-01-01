@@ -4,8 +4,17 @@ Aggiornato il 1 gennaio 2027. Da aggiornare a ogni versione.
 
 | | Versione | Dove |
 |---|---|---|
-| Online (ramo `main`) | 15.21 | app.beeweat.com |
-| Precedente, per tornare indietro | 15.20 | commit `c8e6536` |
+| Online (ramo `main`) | 15.22 | app.beeweat.com |
+| Precedente, per tornare indietro | 15.21 | commit `3123036` |
+
+## Novità della 15.22
+
+Pubblicata il 1 gennaio 2027. Cambia solo l'informativa sulla privacy, in italiano e in inglese: completa ciò che l'app fa già.
+
+- Ultimo ingresso ed errori dell'app (dalla 15.16): che cosa si registra, chi lo vede, quanto resta. Punti 2, 6 e 9.
+- MeteoAlarm tra le fonti (dalla 15.17); Solano resta per le allerte fuori dall'Italia e per i temporali. Punto 8.
+
+I passi da fare sono quelli elencati nella 15.21. Da decidere con chi cura la privacy: l'informativa non cita gli appunti che gli amministratori scrivono sulle api in Assistenza.
 
 ## Novità della 15.21
 
