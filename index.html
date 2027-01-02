@@ -7,7 +7,81 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
-    <style>html,body,#root{height:100%;margin:0}</style>
+    <style>html,body,#root{height:100%;margin:0}
+      #bw-start-notice{position:fixed;inset:0;z-index:999;overflow-y:auto;display:flex;background:#0B1430;color:#fff;font-family:system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}
+      #bw-start-notice>div{margin:auto;max-width:400px}#bw-start-notice h1{font-size:22px;margin:0 0 12px}#bw-start-notice p{font-size:16px;line-height:1.5;color:#C9D3EA;margin:0 0 22px}#bw-start-notice .bee{font-size:44px;margin:0}
+      #bw-start-notice button{min-height:48px;padding:0 30px;border:0;border-radius:24px;background:#F5B82E;color:#2A1A00;font:700 16px system-ui,sans-serif;cursor:pointer}#bw-start-notice .mail{font-size:14px;margin:22px 0 0}</style>
+    <!-- 15.26: L'APP NON SI AVVIA. Questo controllo sta qui, e non in beeweat.jsx, perché deve funzionare anche quando il resto non parte.
+         Ogni mezzo secondo guarda se l'app è comparsa dentro #root. Se non compare:
+           1. la pagina sta ancora scaricando dopo 45 secondi  → «rete lenta», e continua ad aspettare
+           2. ha scaricato tutto ma il server non risponde     → «Beeweat non risponde»: reinstallare non servirebbe
+           3. ha scaricato tutto e il server risponde          → svuota la memoria temporanea e ricarica, una volta sola («?avvio=2» nell'indirizzo)
+           4. anche dopo la pulizia non parte                  → avviso con il tasto «Pulisci tutto e riparti» («?avvio=3»): l'ape dovrà rientrare con la password
+           5. nemmeno così                                     → reinstallare l'app dallo store (nel browser: aggiornarlo o cambiarlo)
+         Esempio: a Maia resta la schermata vuota → dopo 5 secondi pulizia e ricarica → di solito parte; se no, tocca il tasto e rientra.
+         Scritto in javascript semplice: deve girare anche sui telefoni vecchi. -->
+    <script>
+    (function () {
+      var opened = Date.now(), loadedAt = 0, notice = null, lang = "";
+      try { lang = localStorage.getItem("bw_lang") || ""; } catch (_) {}
+      var italian = (lang || navigator.language || "it").toLowerCase().indexOf("it") === 0;
+      var inStoreApp = false; try { inStoreApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (_) {}
+      // Pulisce e ricarica. all = false: solo le copie che l'app sa rifare; accesso, preferenze e cieli in attesa restano.
+      //                     all = true:  tutti i dati di Beeweat su questo telefono, tranne la lingua. Gli altri siti non si toccano: il browser non lo permette.
+      function clean(all) {
+        var jobs = [], wipe = function (name) { return new Promise(function (go) { var r = indexedDB.deleteDatabase(name); r.onsuccess = r.onerror = r.onblocked = go; }); };
+        try {
+          if (all) { localStorage.clear(); sessionStorage.clear(); if (lang) localStorage.setItem("bw_lang", lang); }
+          else ["bw_feed_cache", "bw_ai_pre", "bw_profile"].forEach(function (k) { localStorage.removeItem(k); });
+        } catch (_) {}
+        if (all) {
+          try { jobs.push(wipe("beeweat")); } catch (_) {}   // lo zaino con i cieli in attesa
+          if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (list) { return Promise.all(list.map(function (r) { return r.unregister(); })); }).catch(function () {}));
+        }
+        if (window.caches) jobs.push(caches.keys().then(function (names) { return Promise.all(names.map(function (k) { return caches.delete(k); })); }).catch(function () {}));
+        // riscarica davvero i file dell'app, saltando le copie del telefono
+        var files = [location.pathname]; document.querySelectorAll("script[src]").forEach(function (x) { files.push(x.src); });
+        files.forEach(function (u) { jobs.push(fetch(u, { cache: "reload" }).catch(function () {})); });
+        var again = function () { location.replace(location.pathname + "?avvio=" + (all ? 3 : 2) + "&u=" + Date.now()); };
+        Promise.race([Promise.all(jobs), new Promise(function (go) { setTimeout(go, 15000); })]).then(again, again);
+      }
+      // testo, tasto e pulizia completa: li usa anche la schermata «Ops, l'alveare è inciampato» quando la riparazione non basta
+      window.bwRescue = {
+        clean: function () { clean(true); },
+        button: italian ? "Pulisci tutto e riparti" : "Clear everything and restart",
+        text: (italian ? "Il tasto toglie dal telefono i dati di Beeweat e la fa ripartire. Poi rientri con la tua email e la tua password: profilo, cieli pubblicati e messaggi ci sono ancora. Si perdono solo i cieli in attesa di partire."
+                       : "The button removes Beeweat's data from your phone and restarts it. Then you log back in with your email and password: your profile, published skies and messages are still there. Only skies waiting to be sent are lost.")
+          + (!inStoreApp ? "" : italian ? " Se non basta, elimina l'app e reinstallala dallo store." : " If that is not enough, delete the app and install it again from the store.")
+      };
+      function show(title, text, rescue) {   // rescue = true: il tasto pulisce tutto; altrimenti riprova e basta
+        if (!notice) { notice = document.createElement("div"); notice.id = "bw-start-notice"; notice.setAttribute("role", "alert"); document.body.appendChild(notice); }
+        notice.innerHTML = "<div><p class='bee'>\uD83D\uDC1D</p><h1></h1><p class='text'></p><button></button><p class='mail'></p></div>";
+        notice.querySelector("h1").textContent = title; notice.querySelector(".text").textContent = text;
+        notice.querySelector("button").textContent = rescue ? window.bwRescue.button : italian ? "Riprova" : "Try again";
+        notice.querySelector("button").onclick = function () { if (!rescue) { location.replace(location.pathname); return; } this.disabled = true; this.textContent = italian ? "Pulisco…" : "Clearing…"; clean(true); };
+        notice.querySelector(".mail").textContent = (italian ? "Serve aiuto? " : "Need help? ") + "support@beeweat.com";
+      }
+      window.addEventListener("load", function () { loadedAt = Date.now(); });
+      var watch = setInterval(function () {
+        var root = document.getElementById("root"); if (!root) return;
+        if (root.firstChild) { clearInterval(watch); if (notice) notice.remove(); return; }   // partita
+        if (!loadedAt) { if (!notice && Date.now() - opened > 45000) show(italian ? "La rete è lenta" : "The network is slow", italian ? "Sto ancora scaricando Beeweat. Aspetta, oppure prova con un'altra rete." : "Still downloading Beeweat. Please wait, or try another network."); return; }
+        if (Date.now() - loadedAt < 5000) return;
+        clearInterval(watch);
+        var limit = new Promise(function (_, no) { setTimeout(no, 8000); });
+        Promise.race([fetch("/version.json?t=" + Date.now(), { cache: "no-store" }), limit]).then(function (answer) {
+          if (!answer.ok) throw 0;
+          var attempt = +(/avvio=(\d)/.exec(location.search) || [0, 1])[1];   // 1 = prima apertura · 2 = dopo la pulizia leggera · 3 = dopo quella completa
+          if (attempt === 1) clean(false);
+          else if (attempt === 2) show(italian ? "Beeweat non riesce ad avviarsi" : "Beeweat cannot start", window.bwRescue.text, true);
+          else if (inStoreApp) show(italian ? "Reinstalla Beeweat" : "Reinstall Beeweat", italian ? "La pulizia non è bastata. Elimina l'app dal telefono e reinstallala dallo store, poi rientra con la tua email e la tua password." : "Clearing was not enough. Delete the app from your phone and install it again from the store, then log back in with your email and password.");
+          else show(italian ? "Beeweat non riesce ad avviarsi" : "Beeweat cannot start", italian ? "La pulizia non è bastata. Aggiorna il browser, oppure apri app.beeweat.com con un altro browser." : "Clearing was not enough. Update your browser, or open app.beeweat.com with another one.");
+        }).catch(function () {
+          show(italian ? "Beeweat non risponde" : "Beeweat is not responding", italian ? "Controlla internet e riprova tra qualche minuto. Non serve reinstallare l'app." : "Check your connection and try again in a few minutes. There is no need to reinstall the app.");
+        });
+      }, 500);
+    })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

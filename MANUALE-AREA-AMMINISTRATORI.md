@@ -84,32 +84,47 @@ Maia scrive «non mi parte la foto».
 
 Gli **appunti** sopra la chat li vedono solo gli amministratori.
 
-### Fare manutenzione sull'app di un'ape
+### Far riparare l'app a un'ape
 
-*Ancora spenta. Si accende lanciando `sql/beeweat-15.20-controllo.sql`, come l'altro script, ma non prima del 20 gennaio 2027: è la data scritta nell'informativa sulla privacy. Nel frattempo in Assistenza compare l'avviso che lo script manca: è normale.*
-
-Serve il permesso dell'ape, che vale **un'ora**. Ci sono due modi per averlo:
-
-- lo dà lei: Profilo → Configurazione → **Chat con gli amministratori**, spunta **Autorizzo la manutenzione per 1 ora** e sceglie a chi scrivere;
-- lo chiedi tu: Assistenza → la sua chat → **Chiedi il permesso**. Lei lo vede quando apre l'app.
+Dalla 15.26 l'app si ripara da sola, sul telefono dell'ape. Voi non dovete intervenire e non ricevete i suoi dati.
 
 Esempio: Maia scrive che i suoi cieli non partono.
 
-1. Apri la sua chat in Assistenza. Il rapporto dice «Cieli nello zaino: 3» e «Notifiche: negate».
-2. Chiedile di tenere l'app aperta: i comandi partono solo così.
-3. Premi **Rispedisci i cieli**. Dopo qualche secondo leggi «erano 3, ne restano 0».
-4. Le notifiche negate puoi solo segnalargliele: le sblocca lei nelle impostazioni del telefono.
-5. Scrivile che è a posto e premi **Segna risolta**.
+1. **Assistenza** → la sua chat → **Riparare**: il testo pronto entra nella casella, si invia.
+2. Maia apre **Profilo → Ripara l'app**. L'app si ricarica e dopo qualche secondo mostra un riepilogo:
 
-| Comando | Quando serve |
+   ```text
+   Riparazione finita.
+   • Versione: aggiornata dalla 15.25 alla 15.26
+   • Memoria temporanea: svuotata
+   • Notifiche: rinnovate
+   • Cieli in attesa: nessuno
+   ```
+
+3. Se il problema resta, le chiedete di copiarvi il riepilogo in chat.
+
+| Nel riepilogo c'è scritto | Che cosa rispondere |
 |---|---|
-| Rileggi i dati | Dopo che l'ape ha cambiato qualcosa sul telefono |
-| Aggiorna l'app | Ha una versione vecchia o una schermata bloccata. Se sta scrivendo, aspetta che finisca |
-| Svuota la memoria | Immagini vecchie o spazio quasi finito. Non tocca profilo, preferenze e zaino |
-| Registra le notifiche | Il permesso c'è, ma gli avvisi non arrivano |
-| Rispedisci i cieli | Ci sono cieli in attesa nello zaino |
+| Notifiche: bloccate | Le sblocca lei, dalle impostazioni del telefono |
+| Notifiche: spente | Profilo → Configurazione, e le attiva |
+| Cieli in attesa: 2 | Partono da soli con una rete buona; se restano, guardate **Sistema** |
 
-Se leggi «in attesa dell'app…», l'ape ha chiuso l'app o sta scrivendo. Lei può toccare **Interrompi** quando vuole: da quel momento i comandi non partono più. Se un'ora non basta, chiedi di nuovo il permesso.
+Una volta a settimana l'app fa da sola un controllo più leggero, alla prima apertura. Se si blocca del tutto, il tasto **Ripara l'app** c'è anche nella schermata d'errore.
+
+### L'app di un'ape non si avvia
+
+L'app prova da sola a ripulirsi e a ripartire. Se non basta, l'ape legge un avviso. Fatevi dire quale:
+
+| Avviso | Che cosa fare |
+|---|---|
+| La rete è lenta | Aspettare o cambiare rete |
+| Beeweat non risponde | Guardare **Sistema**: il guasto può essere nostro. Reinstallare non serve |
+| Beeweat non riesce ad avviarsi | L'ape tocca **Pulisci tutto e riparti**, poi rientra con email e password |
+| Reinstalla Beeweat | Eliminare l'app e reinstallarla dallo store |
+
+Con la pulizia completa si perdono solo i cieli in attesa di partire. Profilo, cieli pubblicati e messaggi sono sul server. Se l'ape non ricorda la password, c'è «Password dimenticata?».
+
+La riparazione non risolve gli errori del programma, i servizi fermi e i permessi negati: per quelli c'è la pagina **Sistema**.
 
 ### Qualcosa non va nell'app
 **Sistema** → **Ricontrolla**. Accanto a ogni servizio fermo c'è scritto dove guardare.
@@ -157,7 +172,7 @@ Se risulta consegnata ma l'ape non la vede, è nello spam. Il server è condivis
 | Ultimo ingresso, versione, tipo di telefono, notifiche sì/no | Solo l'ultimo, finché esiste l'account |
 | Errori: titolo, dettaglio tecnico, versione, telefono, schermata | 90 giorni |
 | Stato dell'assistenza e appunti | Finché esiste l'account |
-| Manutenzione: rapporto tecnico, comandi, chi li ha dati ed esito | 1 giorno dopo la fine del permesso |
+| Data dell'ultima riparazione | Solo sul telefono dell'ape |
 
 L'app non aggiunge agli errori testi dei messaggi, foto o posizione, e nasconde gli indirizzi email. Tutto si cancella con l'account.
 
@@ -179,17 +194,6 @@ L'app non aggiunge agli errori testi dei messaggi, foto o posizione, e nasconde 
 | `bw_admin_public_messages` | Elenca e cerca i messaggi pubblici |
 | `bw_admin_delete_message` | Elimina un messaggio pubblico, mai uno privato |
 
-### Database (`sql/beeweat-15.20-controllo.sql`)
-
-| Funzione | Scopo |
-|---|---|
-| `bw_admin_maintenance` | Chiede o ritira il permesso, oppure manda uno dei cinque comandi |
-| `bw_admin_checkups` | Permessi, rapporti e comandi di un'ape |
-| `bw_my_checkup` | L'app chiede se c'è una richiesta o un comando |
-| `bw_answer_checkup` | L'ape autorizza per un'ora, oppure dice di no |
-| `bw_repair_done` | L'app scrive l'esito di un comando e aggiorna il rapporto |
-| `bw_stop_maintenance` | L'ape interrompe la manutenzione |
-
 ### App e pannello
 
 | Funzione | File | Scopo |
@@ -199,12 +203,13 @@ L'app non aggiunge agli errori testi dei messaggi, foto o posizione, e nasconde 
 | `reportProblem` | `beeweat.jsx` | Manda agli amministratori un errore capitato a un'ape |
 | `fixEmail` | `beeweat.jsx` | Corregge l'indirizzo sbagliato e rifà l'iscrizione con lo stesso nome |
 | `platformName` | `beeweat.jsx` | Il tipo di telefono, per esempio «app iPhone» |
-| `technicalReport` | `beeweat.jsx` | Misura i dati del rapporto tecnico |
-| `TechnicalCheck` | `beeweat.jsx` | La finestra in cui l'ape autorizza |
-| `freshReload` | `beeweat.jsx` | Ricarica l'app senza copie vecchie |
+| `repairApp` | `beeweat.jsx` | «Ripara l'app»: svuota le copie temporanee e ricarica |
+| `clean` | `index.html` | `clean(false)`: pulizia leggera; `clean(true)`: tutti i dati di Beeweat su quel telefono |
+| `show` | `index.html` | Mostra l'avviso quando l'app non si avvia |
+| `repairMark` | `beeweat.jsx` | Dice se l'app è appena stata riparata (ultimi 2 minuti) |
+| `weeklyRepair` | `beeweat.jsx` | Controlli dopo la riparazione e una volta a settimana |
+| `freshReload` | `beeweat.jsx` | Ricarica l'app senza copie vecchie; `freshReload(true)` conserva i file che controllano le foto |
 | `registerWebPush` | `beeweat.jsx` | Registra il browser per le notifiche |
-| `CHECKUP_ITEMS` | `beeweat-supabase.js` | L'elenco delle voci del rapporto |
-| `Maintenance` | `admin.jsx` | Il riquadro della manutenzione in Assistenza |
 | `Online` | `admin.jsx` | Pagina Online |
 | `Support` | `admin.jsx` | Pagina Assistenza |
 | `Comments` | `admin.jsx` | Pagina Commenti |

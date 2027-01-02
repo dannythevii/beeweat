@@ -1,3 +1,5 @@
+-- NON LANCIARE. Dalla 15.26 la manutenzione a distanza non esiste più: l'app si ripara da sola sul telefono.
+-- Questo script non è mai stato eseguito; resta qui solo come archivio.
 -- ============================================================================
 -- BEEWEAT 15.20 — Controllo tecnico e manutenzione a distanza, con il permesso dell'ape
 -- Da eseguire UNA volta, dopo beeweat-15.16-assistenza.sql: Supabase → SQL Editor → incolla tutto → Run.

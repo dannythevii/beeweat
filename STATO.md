@@ -1,11 +1,51 @@
 # Beeweat: stato del progetto
 
-Aggiornato il 1 gennaio 2027. Da aggiornare a ogni versione.
+Aggiornato il 2 gennaio 2027. Da aggiornare a ogni versione.
 
 | | Versione | Dove |
 |---|---|---|
-| Online (ramo `main`) | 15.25 | app.beeweat.com |
-| Precedente, per tornare indietro | 15.24 | commit `3e9ad9f` |
+| Online (ramo `main`) | 15.26 | app.beeweat.com |
+| Precedente, per tornare indietro | 15.25 | commit `29dbf43` |
+
+## Novità della 15.26
+
+Pubblicata il 2 gennaio 2027. L'app si ripara da sola sul telefono; la manutenzione a distanza, mai attivata, è tolta da app, pannello e informativa.
+
+| Quando parte | Che cosa fa |
+|---|---|
+| Da sola, una volta a settimana, 5 secondi dopo l'apertura | rinnova le notifiche già permesse, riprova i cieli in attesa, prende la versione nuova se c'è |
+| Tasto **Ripara l'app** nel Profilo | le stesse cose, più memoria temporanea svuotata; alla fine un riepilogo |
+| Stesso tasto nella schermata «Ops, l'alveare è inciampato» | come sopra, e riscarica dal server la copia del profilo |
+
+- **Esempio**: ultima volta lunedì 4, alla prima apertura da lunedì 11 riparte. Ad app chiusa non può lavorare.
+- **Non tocca** accesso, preferenze e cieli in attesa. Se un cielo sta partendo in quel momento, chiede prima di continuare.
+- **Da sola non ricarica** l'app se l'ape scrive, ha un'altra schermata aperta o sta mandando un cielo: resta l'avviso «È pronta Beeweat…».
+- **Da sola non cancella** i file che controllano le foto, per non consumare i giga delle api.
+- **Senza internet** il tasto avvisa e non fa nulla.
+- **Informativa**, punti 2, 3, 6, 9, 10, 11 e 14: tolta la manutenzione, aggiunta la riparazione al punto 10. Italiano e inglese. Non letta da un legale.
+- **Pannello**: in Assistenza sparisce il riquadro della manutenzione; risposta pronta nuova, **Riparare**.
+- Corretti anche: i testi poco leggibili della schermata d'errore e una scritta tecnica che compariva sotto le foto del Profilo mentre caricavano.
+
+**Se l'app non si avvia** (schermata vuota), lavora un controllo scritto in `index.html`, che funziona anche quando il resto non parte:
+
+| Che cosa trova | Che cosa succede |
+|---|---|
+| Scarica ancora dopo 45 secondi | «La rete è lenta», e continua ad aspettare |
+| Il server non risponde | «Beeweat non risponde»: dice che reinstallare non serve |
+| Il server risponde, l'app no | svuota la memoria temporanea e ricarica, da sola e una volta sola |
+| Non parte ancora | tasto **Pulisci tutto e riparti** |
+| Nemmeno così | reinstallare dallo store; nel browser, aggiornarlo o cambiarlo |
+
+**Pulisci tutto e riparti** toglie tutti i dati di Beeweat dal telefono, zaino compreso, perché il guasto può essere proprio un cielo rovinato lì dentro. L'ape rientra con la password. Lo stesso tasto compare nella schermata «Ops, l'alveare è inciampato» quando la riparazione non basta. Gli altri siti del browser non si toccano.
+
+`sql/beeweat-15.20-controllo.sql` **non va più lanciato**: in Supabase non c'è niente da togliere.
+
+**Provato** in locale con dati finti: settimana passata e non passata, versione nuova, ricerca aperta, tasto, schermata d'errore riparata e non riparata, server che non risponde, cielo in attesa e cielo in partenza, cielo rovinato nello zaino, app che non si avvia, server fermo, rete lenta, pulizia completa, italiano e inglese, 360 e 390 punti, pannello; 120 righe dell'informativa uguali tra app e pagina nelle due lingue. **Non provato:** telefoni veri, rinnovo delle notifiche con il permesso concesso, passaggio vero da una versione all'altra.
+
+- [ ] Caricare sul sito `privacy/index.html` con `pubblica-sito.bat`, scelta 3, subito dopo la pubblicazione
+- [ ] Avvisare con il Megafono: la manutenzione annunciata per il 20 gennaio non ci sarà
+- [ ] Provare **Ripara l'app** su un iPhone e su un Android
+- [ ] Se volete un tasto che apre direttamente lo store: servono gli indirizzi di Beeweat su App Store e Google Play
 
 ## Novità della 15.25
 
@@ -32,7 +72,8 @@ Pubblicata il 1 gennaio 2027. Termini allineati a ciò che fa l'app, in italiano
 
 - [x] Caricare sul sito `termini/index.html` con `pubblica-sito.bat`, scelta 3: controllato il 1 gennaio 2027, uguale al PC
 - [x] Mandare l'avviso con il Megafono, entro il 5 gennaio 2027: mandato il 1 gennaio 2027
-- [ ] Controllare che qualcuno legga legal@beeweat.com e privacy@beeweat.com
+- [x] Controllare che qualcuno legga legal@beeweat.com e privacy@beeweat.com: confermato il 1 gennaio 2027
+- [x] Copia del progetto iPhone (1.2, build 1): ricevuta e controllata, resta fuori da GitHub
 - [x] Limite di 365 giorni alle sospensioni: fatto nella 15.25
 
 ## Novità della 15.23
@@ -82,17 +123,15 @@ Pubblicata il 1 gennaio 2027.
 - **Dati della manutenzione**: si cancellano 1 giorno dopo la fine del permesso (prima 30 giorni). Lo fa lo script, non ancora lanciato: se ne avevi una copia, usa quella nuova.
 - App e sito dicono la stessa cosa, parola per parola (confronto automatico). Script: 54 prove riuscite.
 
-Per accendere la manutenzione, nell'ordine:
+**Superato dalla 15.26: la manutenzione a distanza non si accende più.** I passi previsti erano:
 
 - [x] Caricare sul sito `privacy/index.html` con `pubblica-sito.bat`, scelta 3: fatto il 1 gennaio 2027
 - [x] Avvisare le api con il Megafono, entro il 5 gennaio 2027: mandato il 1 gennaio 2027
-- [ ] Far leggere il testo a chi cura la privacy
-- [ ] **Non prima del 20 gennaio 2027:** lanciare `sql/beeweat-15.20-controllo.sql` in Supabase; deve rispondere `ok`
-- [ ] Provare con un'ape di prova, da Android e da iPhone
+- ~~Lanciare `sql/beeweat-15.20-controllo.sql` in Supabase e provare con un'ape di prova~~
 
 ## Novità della 15.20
 
-Pubblicata il 1 gennaio 2027. Corregge la chat sui telefoni stretti e contiene la manutenzione a distanza, **ancora spenta**: si accende lanciando `sql/beeweat-15.20-controllo.sql`, da non lanciare prima del 20 gennaio 2027.
+Pubblicata il 1 gennaio 2027. Corregge la chat sui telefoni stretti e conteneva la manutenzione a distanza, mai accesa e **tolta nella 15.26**: `sql/beeweat-15.20-controllo.sql` non va lanciato.
 
 Manutenzione a distanza delle app, solo con il permesso dell'ape:
 
@@ -103,8 +142,6 @@ Manutenzione a distanza delle app, solo con il permesso dell'ape:
 - Finché lo script `sql/beeweat-15.20-controllo.sql` non è stato lanciato, nell'app non si vede nulla e il pannello dice quale script manca.
 
 **Provato** in locale: 49 prove dello script; app e pannello sullo stesso database di prova, nei due versi, con rifiuto, interruzione, zaino pieno, ape che scrive, italiano e inglese. **Non provato:** telefoni veri, notifiche con il permesso concesso, passaggio vero da una versione all'altra, database vero.
-
-I passi per accenderla sono nella 15.21.
 
 **Chat sui telefoni stretti, corretta:** sotto i 390 punti di larghezza la testata usciva in alto e ai lati restavano due strisce vuote. La cornice dell'app (`Frame` in `beeweat.jsx`) veniva rimpicciolita, ma occupava ancora lo spazio originale; ora i margini pareggiano i conti. Misurata a 320, 360, 375, 390, 430 e 1024 punti, e con lo spazio ridotto come a tastiera aperta. 
 - [ ] Riguardare la chat su un telefono vero, con la tastiera aperta

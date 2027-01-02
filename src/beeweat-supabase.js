@@ -520,10 +520,6 @@ export async function callServer(name, params = {}) {
   if (error) throw Object.assign(new Error(error.message || String(error)), { missing: rpcMissing(error) });
   return data;
 }
-// 15.20: le voci del controllo tecnico, nell'ordine in cui si leggono. Le usano l'app (che cosa parte) e il pannello (che cosa è arrivato);
-// il server scarta tutto ciò che non è in questo elenco (bw_answer_checkup). Per aggiungerne una va cambiato anche lo script SQL.
-export const CHECKUP_ITEMS = [["versione", "Versione"], ["telefono", "Telefono"], ["sistema", "Sistema"], ["rete", "Rete"], ["fotocamera", "Fotocamera"],
-  ["posizione", "Permesso posizione"], ["notifiche", "Notifiche"], ["spazio", "Spazio libero"], ["zaino", "Cieli nello zaino"], ["errori", "Ultimi errori"]];
 // Chi è online adesso (presence): leggero, una sola stanza per tutti. onCount riceve quante api e (15.16) chi sono: { "<id ape>": [{ at }] }
 export async function subscribePresence(myId, onCount) {
   await authRealtime();

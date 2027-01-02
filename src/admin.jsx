@@ -506,46 +506,12 @@ function Reels({ toast, openChat }) {
 
 // ── Assistenza (chat con le api) ──────────────────────────────────────────────
 const QUICK = [   // risposte pronte: si aggiungono al testo, da completare prima dell'invio
+  ["Riparare", "Ciao! Apri Profilo → Ripara l'app e aspetta che si ricarichi: non perdi nulla. Alla fine compare un riepilogo: se il problema c'è ancora, mandamelo qui. 🐝"],   // 15.26
   ["Aggiornare", "Ciao! C'è una versione nuova di Beeweat: chiudi del tutto l'app e riaprila, poi dimmi se il problema c'è ancora. 🐝"],
   ["Notifiche", "Ciao! Per le notifiche apri Profilo → Notifiche e attivale su questo dispositivo. Se risultano bloccate, riattivale dalle impostazioni del telefono."],
   ["Foto rifiutata", "Ciao! La foto è stata fermata dal controllo automatico: inquadra il cielo, senza persone in primo piano né schermi, e riprova. Se succede ancora, scrivimi a che ora hai scattato."],
   ["Altre notizie", "Ciao! Per aiutarti mi serve sapere: che cosa stavi facendo, che messaggio è comparso e se succede sempre."],
 ];
-// 15.20: manutenzione a distanza di un'ape. Serve il suo permesso, che vale un'ora: lo dà lei scrivendo dal Centro assistenza,
-// oppure glielo si chiede da qui. I comandi partono solo mentre ha l'app aperta; il server li rifiuta a permesso scaduto o interrotto.
-//   esempio: il rapporto dice «Cieli nello zaino: 3» → «Rispedisci i cieli» → esito «erano 3, ne restano 0»
-const REPAIRS = [["rapporto", "Rileggi i dati"], ["aggiorna", "Aggiorna l'app"], ["memoria", "Svuota la memoria"], ["notifiche", "Registra le notifiche"], ["zaino", "Rispedisci i cieli"]];
-function Maintenance({ bee, toast }) {
-  const [rows, setRows] = useState(null), [err, setErr] = useState(null), [busy, setBusy] = useState(false);
-  const load = () => sb.callServer("bw_admin_checkups", { p_user: bee.id }).then(r => { setRows(r || []); setErr(null); }).catch(setErr);
-  const last = rows?.[0], open = rows?.find(r => r.attivo), waiting = last?.stato === "chiesto", shown = open || rows?.find(r => r.rapporto);
-  useEffect(() => { load(); const iv = setInterval(load, open ? 5000 : 20000); return () => clearInterval(iv); }, [bee.id, !!open]);   // più spesso durante la manutenzione
-  const act = async (action, yes, no) => {
-    setBusy(true);
-    try { toast(await sb.callServer("bw_admin_maintenance", { p_user: bee.id, p_action: action }) ? yes : no); await load(); }
-    catch (e) { alert("Errore: " + (e?.message || e)); } finally { setBusy(false); }
-  };
-  if (err?.missing) return <NeedsSql what="La manutenzione a distanza non è ancora attiva." file="beeweat-15.20-controllo.sql" />;
-  const alarm = v => /^negat|non risponde|^non disponibili/.test(v);   // le voci che di solito spiegano il problema
-  const time = d => new Date(d).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
-  const text = !rows ? "Manutenzione: carico…" : open ? `Manutenzione autorizzata fino alle ${time(open.fine)}. I comandi partono mentre l'ape tiene aperta l'app.`
-    : waiting ? `Permesso chiesto da ${last.chiesto_da} il ${fmt(last.chiesto_il)}: l'ape lo vede quando apre l'app. Scade dopo 7 giorni.`
-    : !last ? "Manutenzione: per intervenire serve il permesso dell'ape." : last.stato === "inviato" ? `Permesso finito il ${fmt(last.fine)}.`
-    : last.stato === "rifiutato" ? `L'ape ha detto di no il ${fmt(last.risposto_il)}.` : last.stato === "scaduto" ? "L'ultima richiesta è scaduta senza risposta." : "L'ultima richiesta è stata ritirata.";
-  return <div style={{ padding: "10px 16px", borderBottom: `1px solid ${LINE}`, fontSize: 12.5, maxHeight: "45vh", overflowY: "auto", flexShrink: 0 }}>
-    <Err e={err} />
-    <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-      <span style={{ flex: "1 1 220px", color: open ? HONEY2 : undefined }} className={open ? "" : "muted"}>{text}</span>
-      {rows && !open && <button className="btn s" disabled={busy} onClick={() => waiting ? act("ritira", "Richiesta ritirata", "L'ape ha già risposto") : act("chiedi", "Richiesta inviata", "C'è già una richiesta in attesa")}>{waiting ? "Ritira la richiesta" : "Chiedi il permesso"}</button>}
-    </div>
-    {open && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>{REPAIRS.map(([k, label]) => { const queued = open.comandi.some(c => c.comando === k && !c.fatto_il);
-      return <button key={k} className="btn s" disabled={busy || queued} onClick={() => act(k, "Comando inviato", "Comando non partito: permesso finito o comando già in attesa")}>{queued ? label + "…" : label}</button>; })}</div>}
-    {shown && <details key={shown.id} open={!!open} style={{ marginTop: 8 }}><summary style={{ cursor: "pointer" }}>Rapporto del {fmt(shown.rapporto_il)}{shown.dall_ape ? " · autorizzato dall'ape con la sua richiesta" : " · chiesto da " + shown.chiesto_da}</summary>
-      {shown.comandi.map(c => <div key={c.comando + c.chiesto_il} style={{ marginTop: 5 }}><span className="muted">{time(c.chiesto_il)} · {c.da} · </span>{REPAIRS.find(([k]) => k === c.comando)[1]}: <b>{c.fatto_il ? c.esito : shown.attivo ? "in attesa dell'app…" : "non eseguito"}</b></div>)}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", gap: "4px 16px", marginTop: 6 }}>{sb.CHECKUP_ITEMS.filter(([k]) => shown.rapporto[k] != null).map(([k, label]) => <div key={k} style={{ overflowWrap: "anywhere" }}><span className="muted">{label}: </span><b style={{ color: alarm(shown.rapporto[k]) ? HONEY2 : TXT }}>{shown.rapporto[k]}</b></div>)}</div>
-    </details>}
-  </div>;
-}
 function Support({ me, toast, initial, onConsumed, hive, go }) {
   const [msgs, setMsgs] = useState(null), [err, setErr] = useState(null), [sel, setSel] = useState(null), [text, setText] = useState(""), [profiles, setProfiles] = useState([]);
   const [filter, setFilter] = useState("todo"), [note, setNote] = useState(""), [busy, setBusy] = useState(false);
@@ -600,7 +566,6 @@ function Support({ me, toast, initial, onConsumed, hive, go }) {
             {device ? <span className="muted" style={{ flex: "1 1 220px" }}>{device.platform} · versione {device.app_version}{isOld(device.app_version, hive.latest) && <b style={{ color: HONEY2 }}> (vecchia, ora c'è la {hive.latest})</b>} · notifiche {device.push ? "attive" : "spente"}{device.ultimo_errore && <><br />Ultimo errore: <span style={{ color: TXT }}>{device.ultimo_errore}</span></>}</span> : <span className="muted" style={{ flex: "1 1 220px" }}>Telefono e versione non ancora noti: arrivano al prossimo ingresso dell'ape.</span>}
             {!hive.missing && <input aria-label="Appunti degli amministratori" placeholder="Appunti (li vedono solo gli amministratori)" value={note} onChange={e => setNote(e.target.value)} onKeyDown={e => { if (e.key === "Enter") e.target.blur(); }} onBlur={() => { if (note !== (states[sel.id]?.note || "")) save(null, note, "Appunti salvati"); }} style={{ flex: "1 1 240px", fontSize: 13 }} />}
           </div>
-          <Maintenance key={sel.id} bee={sel} toast={toast} />
           <div style={{ flex: 1, overflow: "auto", padding: 16, display: "flex", flexDirection: "column", gap: 8, minHeight: 160 }}>
             {curMsgs.length === 0 && <div className="muted">Nessun messaggio ancora.</div>}
             {curMsgs.map(x => <div key={x.id} className={"msg " + (x.from?.is_admin ? "me" : "them")}>{x.text}<div style={{ fontSize: 11.5, opacity: .75, marginTop: 3 }}>{x.from?.is_admin ? (x.from_user_id === me.id ? "tu" : x.from?.name) + " · " : ""}{fmt(x.created_at)}</div></div>)}
@@ -674,7 +639,7 @@ function Events({ toast, openChat }) {
 //   sys     = quello che restituisce bw_admin_system (dispositivi, errori, assistenza, da_rispondere)
 //   missing = true se lo script SQL non è ancora stato lanciato · latest = versione pubblicata, es. "15.16"
 const isOld = (v, latest) => !!v && !!latest && v.localeCompare(latest, undefined, { numeric: true }) < 0;   // isOld("15.9", "15.16") → true
-const NeedsSql = ({ what, file = "beeweat-15.16-assistenza.sql" }) => <div style={{ background: HONEY + "22", border: `1px solid ${HONEY}66`, color: HONEY2, borderRadius: 12, padding: "10px 12px", margin: "0 0 14px", fontSize: 13, lineHeight: 1.5 }}>{what} Serve uno script da lanciare una volta sola: Supabase → SQL Editor → incolla <b>sql/{file}</b> → Run, poi ricarica questa pagina.</div>;
+const NeedsSql = ({ what }) => <div style={{ background: HONEY + "22", border: `1px solid ${HONEY}66`, color: HONEY2, borderRadius: 12, padding: "10px 12px", margin: "0 0 14px", fontSize: 13, lineHeight: 1.5 }}>{what} Serve uno script da lanciare una volta sola: Supabase → SQL Editor → incolla <b>sql/beeweat-15.16-assistenza.sql</b> → Run, poi ricarica questa pagina.</div>;
 // Sospensione: una data di fine; il ban è la stessa cosa con una data lontanissima, così anche le versioni vecchie dell'app lo rispettano.
 const FOREVER = "2999-12-31T00:00:00.000Z";
 const banEnd = days => days ? new Date(Date.now() + days * 86400000).toISOString() : FOREVER;                             // banEnd(7) → fra una settimana, banEnd(0) → finché un amministratore non preme «Riabilita»
